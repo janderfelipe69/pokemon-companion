@@ -16,6 +16,19 @@ export function pokebarOrder<T extends { lure: boolean; dmg: number }>(members: 
   return members.slice().sort((a, b) => Number(b.lure) - Number(a.lure) || b.dmg - a.dmg);
 }
 
+/** Deixa só o primeiro lure (na ordem da Pokébar); os outros marcados passam a jogar como normais. */
+function demoteExtraLures<T extends { lure: boolean; dmg: number }>(members: readonly T[]): T[] {
+  let seen = false;
+  return pokebarOrder(members).map((m) => {
+    if (!m.lure) return m;
+    if (!seen) {
+      seen = true;
+      return m;
+    }
+    return { ...m, lure: false };
+  });
+}
+
 export type Mode = {
   id: "3x3" | "2x2x2";
   label: string;
@@ -41,7 +54,7 @@ export type Fallback = { teams: TeamPlan[]; worst: number; spread: number };
 
 export type Objective = "equal" | "max-min";
 
-export type SolveOk = { ok: true; required: number; plan: Plan | null; fallback: Fallback | null; lureCount: number; runePct: number; berryCount: number };
+export type SolveOk = { ok: true; required: number; plan: Plan | null; fallback: Fallback | null; lureCount: number; runePct: number; berryCount: number; /** Marcou mais lures do que times: todos os marcados podem ser tank. */ flexLure: boolean };
 export type SolveError = { ok: false; kind: "count" | "lure"; message: string };
 export type SolveResult = SolveOk | SolveError;
 
@@ -65,6 +78,9 @@ function better(a: Plan, b: Plan, objective: Objective): boolean {
  * Divide os Pokémon em times (sem repetir) de forma que todos batam `required`.
  * Regras de lure: se há lures suficientes (um por time), cada time precisa de pelo menos 1;
  * no 3x3 um time pode ter vários, no 2x2x2 cada dupla tem no máximo 1.
+ * Exceção (modo flexível): no 2x2x2, marcar mais lures do que duplas significa que todos os marcados podem ser tank.
+ * Aí vale qualquer divisão com pelo menos 1 marcado por dupla, mesmo que dois fiquem juntos; em cada dupla
+ * só 1 faz o lure e o outro joga como normal.
  */
 export function solve(mons: readonly Mon[], opts: { required: number; mode: Mode; objective?: Objective; runePct?: number }): SolveResult {
   const { required, mode, objective = "equal", runePct = 0 } = opts;
@@ -80,10 +96,9 @@ export function solve(mons: readonly Mon[], opts: { required: number; mode: Mode
 
   const lureCount = pool.filter((p) => p.lure).length;
   const minLures = lureCount >= K ? 1 : 0;
-  const maxLures = S >= 3 ? S : 1;
-  if (maxLures === 1 && lureCount > K) {
-    return { ok: false, kind: "lure", message: `Você marcou ${lureCount} lures para ${K} times. Só pode 1 lure por time, então marque no máximo ${K}.` };
-  }
+  // Nas duplas, mais lures marcados do que duplas = todos os marcados podem ser tank (modo flexível).
+  const flexLure = S < 3 && lureCount > K;
+  const maxLures = S >= 3 || flexLure ? S : 1;
 
   const assign: number[] = new Array(N).fill(0);
   const counts: number[] = new Array(K).fill(0);
@@ -99,7 +114,11 @@ export function solve(mons: readonly Mon[], opts: { required: number; mode: Mode
         if (c < minLures || c > maxLures) return;
       }
     }
-    const teams: TeamPlan[] = groups.map((members) => ({ members, total: members.reduce((a, m) => a + m.dmg, 0) }));
+    const teams: TeamPlan[] = groups.map((g) => {
+      // Modo flexível: só 1 faz o lure por dupla (o de maior dano na ordem da Pokébar); o outro marcado joga como normal.
+      const members = flexLure ? demoteExtraLures(g) : g;
+      return { members, total: members.reduce((a, m) => a + m.dmg, 0) };
+    });
     const totals = teams.map((t) => t.total);
     const min = Math.min(...totals);
     const max = Math.max(...totals);
@@ -128,7 +147,7 @@ export function solve(mons: readonly Mon[], opts: { required: number; mode: Mode
   };
   rec(0);
 
-  return { ok: true, required: req, plan, fallback, lureCount, runePct, berryCount: pool.filter((p) => p.berry).length };
+  return { ok: true, required: req, plan, fallback, lureCount, runePct, berryCount: pool.filter((p) => p.berry).length, flexLure };
 }
 
 /** Maior hazard que o time fecha em um modo (ou o tipo de erro que impediu a conta). */

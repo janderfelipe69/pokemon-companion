@@ -174,7 +174,8 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
         <div className="mt-4 space-y-2 text-sm text-muted">
           <p>
             <b className="text-fg">Lure:</b> marque nos pokémons que fazem o lure (offtank). No 3x3 cada time precisa de pelo menos 1 lure (pode ter mais). No 2x2x2
-            cada dupla tem 1 lure + 1 normal.
+            cada dupla tem 1 lure + 1 normal. Se marcar mais lures do que times (mais de 3 no 2x2x2), todos os marcados passam a poder ser
+            tank e o app escolhe a melhor divisão, mesmo que dois fiquem juntos.
           </p>
           <p>
             <b className="text-fg">Berry:</b> simula a <b className="text-fg">Brute Berry</b> (+{BRUTE_BERRY_PCT}% de dano só no pokémon marcado, dura 1 h). Marque em quantos quiser, até nos 6, e veja até qual hazard dá para subir antes de

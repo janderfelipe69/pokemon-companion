@@ -332,3 +332,6 @@ Modificados: `src/types/pokemon.ts`, `src/lib/supabase/catalog.ts`, `src/lib/pok
 
 ## Correção: "Shiny X" não era achado na busca
 Pokémon cadastrados pelo admin guardam `name: "Conkeldurr"` + `variant: "Shiny"` e **sem** `source_name`; todas as buscas usam `sourceName ?? name`, então "shiny conkeldurr" não batia. Agora `mapRowToPokemon` (`src/lib/supabase/catalog.ts`) monta o nome completo (`fullNameOf`) quando falta. Vale para Shiny, Mega, Alolan etc., em todas as telas.
+
+## Teste de dano: lure flexível no 2x2x2
+Marcar mais lures do que duplas (mais de 3) não dá mais erro: todos os marcados passam a poder ser tank. O solver (`src/lib/damageTest/solver.ts`) aceita qualquer divisão com pelo menos 1 marcado por dupla, mesmo com dois marcados juntos; em cada dupla só 1 faz o lure (o de maior dano na ordem da Pokébar) e o outro joga como normal. O resultado avisa quando o modo flexível foi usado (`flexLure`).

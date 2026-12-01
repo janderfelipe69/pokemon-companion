@@ -124,6 +124,11 @@ function ModeSection({ m, lookup }: { m: ModeAnalysis; lookup: Lookup }) {
           {r.runePct > 0 && <> · Runas: <b className="text-fg">+{fmtNum(r.runePct)}%</b></>}
           {r.berryCount > 0 && <> · Brute Berry: <b className="text-fg">{r.berryCount} {r.berryCount === 1 ? "pokémon" : "pokémons"} (+{BRUTE_BERRY_PCT}% cada)</b></>}
         </p>
+        {r.flexLure && (
+          <p className="mt-2 text-sm text-muted">
+            Você marcou <b className="text-fg">{r.lureCount} lures</b>: todos podem ser tank, então o app escolheu a melhor divisão, mesmo com dois marcados na mesma dupla. Em cada dupla só um faz o lure e o outro joga como normal.
+          </p>
+        )}
         {r.lureCount > 0 && (
           <p className="mt-2 text-sm text-muted">
             Em cada rotação, o Pokémon com <b className="text-fg">lure</b> fica em cima e o normal embaixo, na mesma ordem da sua Pokébar.
