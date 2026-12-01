@@ -5,12 +5,15 @@ import type { PokedexEntry } from "@/types/pokedex";
 import type { PokemonType } from "@/types/pokemon";
 import { Info } from "lucide-react";
 import { huntTargets, parseTypeParam, sealedTargets } from "@/lib/typeFinder";
+import type { TeamOption } from "@/lib/customTeam";
+import { MyTeam } from "./MyTeam";
 import { TeamBuilder } from "./TeamBuilder";
 import { TypeFinder } from "./TypeFinder";
 
-type Tab = "cacar" | "tipo" | "sealed";
+type Tab = "cacar" | "meu-time" | "tipo" | "sealed";
 const TABS: { id: Tab; label: string; hint: string }[] = [
   { id: "cacar", label: "Quero caçar um Pokémon", hint: "Escolha o alvo e receba os times de 6" },
+  { id: "meu-time", label: "Criar meu time", hint: "Monte seu time de 6 e veja o que ele caça" },
   { id: "sealed", label: "Sealed (Megas)", hint: "Escolha o Mega e receba os times de 6 para caçá-lo em DZ" },
   { id: "tipo", label: "Tenho um tipo", hint: "Escolha o tipo e veja o que ele farma" },
 ];
@@ -20,7 +23,7 @@ const TABS: { id: Tab; label: string; hint: string }[] = [
  * As duas ficam montadas (a inativa só escondida) para não perder o que a pessoa já escolheu ao trocar de aba.
  * A aba e os tipos vão para o endereço (?aba=tipo&tipos=dark,ghost), então dá para mandar o link no Discord.
  */
-export function TeamTools({ entries, pools = {}, sealed = [] }: { entries: PokedexEntry[]; pools?: Record<string, string[]>; /** Megas caçados em DZ nas caças Sealed. */ sealed?: PokedexEntry[] }) {
+export function TeamTools({ entries, pools = {}, sealed = [], options = [] }: { entries: PokedexEntry[]; pools?: Record<string, string[]>; /** Megas caçados em DZ nas caças Sealed. */ sealed?: PokedexEntry[]; /** Todos os Pokémon que podem entrar no time da aba "Criar meu time". */ options?: TeamOption[] }) {
   const [tab, setTab] = useState<Tab>("cacar");
   const [types, setTypes] = useState<PokemonType[]>([]);
   const [jump, setJump] = useState<{ id: string; nonce: number } | null>(null);
@@ -35,7 +38,7 @@ export function TeamTools({ entries, pools = {}, sealed = [] }: { entries: Poked
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const aba = params.get("aba");
-    if (aba === "tipo" || aba === "sealed") setTab(aba);
+    if (aba === "tipo" || aba === "sealed" || aba === "meu-time") setTab(aba);
     setTypes(parseTypeParam(params.get("tipos")));
     setReady(true);
   }, []);
@@ -86,6 +89,9 @@ export function TeamTools({ entries, pools = {}, sealed = [] }: { entries: Poked
 
       <div id="painel-cacar" role="tabpanel" aria-labelledby="aba-cacar" hidden={tab !== "cacar"}>
         <TeamBuilder entries={entries} pools={pools} jumpTo={jump} />
+      </div>
+      <div id="painel-meu-time" role="tabpanel" aria-labelledby="aba-meu-time" hidden={tab !== "meu-time"}>
+        <MyTeam options={options} hunts={targets} sealed={sealedList} onPick={pick} />
       </div>
       <div id="painel-sealed" role="tabpanel" aria-labelledby="aba-sealed" hidden={tab !== "sealed"} className="space-y-6">
         <p className="flex items-start gap-2 rounded-lg border border-teal/30 bg-teal/5 p-3 text-sm text-muted">

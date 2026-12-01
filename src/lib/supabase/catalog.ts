@@ -75,7 +75,19 @@ function toPrice(
   return result.ok ? result.value : null;
 }
 
+/**
+ * Nome completo como aparece na lista: "Shiny Conkeldurr", "Mega Absol", "Alolan Vulpix".
+ * Registros importados da lista já trazem isso em `source_name`. Os cadastrados pelo administrador guardam
+ * só "Conkeldurr" + variante "Shiny"; sem este nome completo, a busca por "shiny conkeldurr" não encontrava nada.
+ */
+export function fullNameOf(row: Pick<PokemonRow, "name" | "variant" | "source_name">): string | null {
+  if (row.source_name) return row.source_name;
+  if (!row.variant) return null;
+  return row.name.toLowerCase().startsWith(`${row.variant.toLowerCase()} `) ? row.name : `${row.variant} ${row.name}`;
+}
+
 export function mapRowToPokemon(row: PokemonRow): Pokemon {
+  const sourceName = fullNameOf(row);
   return {
     id: row.id,
     name: row.name,
@@ -89,7 +101,7 @@ export function mapRowToPokemon(row: PokemonRow): Pokemon {
     ...(row.image_url ? { imageUrl: row.image_url } : {}),
     ...(row.evolution ? { evolution: row.evolution } : {}),
     ...(row.evolution_item ? { evolutionItem: row.evolution_item } : {}),
-    ...(row.source_name ? { sourceName: row.source_name } : {}),
+    ...(sourceName ? { sourceName } : {}),
     ...(row.source_line != null
       ? {
           source: {

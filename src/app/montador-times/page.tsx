@@ -2,6 +2,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { TeamTools } from "@/components/team/TeamTools";
 import { HUNT_TIERS, TEAM_PRESETS } from "@/config/teamPresets";
+import { toTeamOption } from "@/lib/customTeam";
 import { buildPokedexEntries } from "@/lib/pokedex";
 import { isHuntableMega, isMega, isSealedDrop, megaName } from "@/lib/sealed";
 import { getCatalog } from "@/lib/supabase/catalog";
@@ -27,13 +28,16 @@ export default async function Page() {
   // Megas que são DZ das caças Sealed, de qualquer tier, para a aba "Sealed".
   const sealed = buildPokedexEntries(pokemon.filter(isSealedDrop));
 
+  // Aba "Criar meu time": qualquer Pokémon do cadastro (de todos os tiers), em versão enxuta.
+  const options = buildPokedexEntries(pokemon).map(toTeamOption);
+
   return (
     <>
       <PageHeader
         title="Montador de times"
-        description="Escolha o Pokémon que quer caçar e receba times de 6 que batem a efetividade, ou escolha um tipo e veja o que ele consegue farmar."
+        description="Escolha o Pokémon que quer caçar e receba times de 6 que batem a efetividade, monte o seu time e veja o que ele caça, ou escolha um tipo e veja o que ele consegue farmar."
       />
-      <TeamTools entries={entries} pools={pools} sealed={sealed} />
+      <TeamTools entries={entries} pools={pools} sealed={sealed} options={options} />
     </>
   );
 }

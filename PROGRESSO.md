@@ -317,3 +317,17 @@ Modificados: `src/types/pokemon.ts`, `src/lib/supabase/catalog.ts`, `src/lib/pok
 - Cada Pokémon do time tem uma caixinha **Berry** (ao lado do Lure): marca que ele usaria a Brute Berry (+5% de dano só nele, dura 1 h; vem da doação no buff global). Dá para marcar em quantos quiser, até nos 6.
 - O dano digitado é **sem** a berry; o solver soma o bônus por Pokémon (`BRUTE_BERRY_PCT` em `src/lib/damageTest/solver.ts`). Soma com a runa do time (runa 6% + berry 5% = +11% no marcado). O resultado mostra "berry" nos Pokémon marcados e quantos usam.
 - Salvo por time no navegador (`Slot.berry`); salvamentos antigos carregam com a berry desligada. Para comparar "com" e "sem", use **Duplicar** time e marque a berry só na cópia.
+
+---
+
+## Montador de times: aba "Criar meu time"
+- Nova aba com **6 espaços em cards**. Clique num espaço vazio, busque (aceita "sh tauros") e escolha; dá para filtrar por Shiny/Normal e por tipo de ataque. Nunca mais nem menos de 6 espaços.
+- Embaixo aparece, ao vivo, **o que o time caça**: só entra o alvo que **todos** os Pokémon batem (super efetivo) ao mesmo tempo. Separado em Caças e Sealed (Megas), e em 2x / com algum no 1.5x. Clicar num alvo abre o montador dele.
+- Coringa (Smeargle) pede o tipo de ataque; fica fora da conta até escolher.
+- Cada card mostra se aquele Pokémon está limitando ("sem ele o time caçaria N"). Time sem nenhum alvo lista quem está atrapalhando.
+- Mesma espécie não entra duas vezes (regra do montador: normal/Shiny/Mega).
+- O time vai para o endereço (`?aba=meu-time&time=...`, dá para mandar no Discord) e fica salvo no navegador.
+- Arquivos: `src/lib/customTeam.ts` (lógica), `src/components/team/MyTeam.tsx` (tela). Alterados: `TeamTools.tsx`, `montador-times/page.tsx`.
+
+## Correção: "Shiny X" não era achado na busca
+Pokémon cadastrados pelo admin guardam `name: "Conkeldurr"` + `variant: "Shiny"` e **sem** `source_name`; todas as buscas usam `sourceName ?? name`, então "shiny conkeldurr" não batia. Agora `mapRowToPokemon` (`src/lib/supabase/catalog.ts`) monta o nome completo (`fullNameOf`) quando falta. Vale para Shiny, Mega, Alolan etc., em todas as telas.
