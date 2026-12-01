@@ -109,7 +109,7 @@ function Picker({ options, taken, onPick }: { options: TeamOption[]; taken: Set<
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
           {list.slice(0, limit).map((o) => {
-            const blocked = !isUsable(o) ? "Sem tipo de ataque cadastrado" : taken.has(o.species) ? "Já está no time" : null;
+            const blocked = !isUsable(o) ? "Sem tipo de ataque cadastrado" : taken.has(o.id) ? "Já está no time" : null;
             return (
               <li key={o.id}>
                 <button
@@ -317,7 +317,7 @@ export function MyTeam({ options, hunts, sealed, onPick }: Props) {
   }, [loaded, slots]);
 
   const filled = useMemo(() => slots.flatMap((s, i) => (s && byId.get(s.id) ? [{ i, slot: s, option: byId.get(s.id)! }] : [])), [slots, byId]);
-  const taken = useMemo(() => new Set(filled.filter((f) => f.i !== picking).map((f) => f.option.species)), [filled, picking]);
+  const taken = useMemo(() => new Set(filled.filter((f) => f.i !== picking).map((f) => f.option.id)), [filled, picking]);
 
   // Só entram na conta os Pokémon com tipo de ataque definido (coringa sem tipo ainda não conta).
   const members = useMemo<Member[]>(

@@ -12,7 +12,7 @@ export type TeamOption = {
   id: string;
   /** Nome completo, como na lista: "Shiny Tauros". */
   name: string;
-  /** Espécie sem variante, em minúsculas. Duas formas da mesma espécie não entram juntas no time. */
+  /** Espécie sem variante, em minúsculas. */
   species: string;
   tier: Tier | null;
   shiny: boolean;
@@ -136,19 +136,19 @@ export function serializeSlots(slots: Slots): string {
   return slots.flatMap((s) => (s ? [s.type ? `${s.id}:${s.type}` : s.id] : [])).join(",");
 }
 
-/** Lê o time do endereço. Ignora Pokémon que não existem, repetidos e o que passar de 6. */
+/** Lê o time do endereço. Ignora Pokémon que não existem, o mesmo registro repetido e o que passar de 6. */
 export function parseSlots(value: string | null, options: Map<string, TeamOption>): Slots {
   const slots = emptySlots();
   if (!value) return slots;
   const validType = new Set<string>(POKEMON_TYPES);
-  const species = new Set<string>();
+  const seen = new Set<string>();
   let i = 0;
   for (const part of value.split(",")) {
     if (i >= TEAM_SIZE) break;
     const [id, rawType] = part.trim().split(":");
     const option = options.get(id);
-    if (!option || !isUsable(option) || species.has(option.species)) continue;
-    species.add(option.species);
+    if (!option || !isUsable(option) || seen.has(id)) continue;
+    seen.add(id);
     const type = option.wildcard && rawType && validType.has(rawType) ? (rawType as PokemonType) : null;
     slots[i++] = { id, type };
   }

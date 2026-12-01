@@ -28,8 +28,8 @@ export default async function Page() {
   // Megas que são DZ das caças Sealed, de qualquer tier, para a aba "Sealed".
   const sealed = buildPokedexEntries(pokemon.filter(isSealedDrop));
 
-  // Aba "Criar meu time": qualquer Pokémon do cadastro (de todos os tiers), em versão enxuta.
-  const options = buildPokedexEntries(pokemon).map(toTeamOption);
+  // Aba "Criar meu time": só Pokémon completos da nossa Pokédex (com tier e imagem), em versão enxuta.
+  const options = buildPokedexEntries(pokemon).map(toTeamOption).filter((o) => o.tier && o.image);
 
   return (
     <>

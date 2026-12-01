@@ -325,7 +325,8 @@ Modificados: `src/types/pokemon.ts`, `src/lib/supabase/catalog.ts`, `src/lib/pok
 - Embaixo aparece, ao vivo, **o que o time caça**: só entra o alvo que **todos** os Pokémon batem (super efetivo) ao mesmo tempo. Separado em Caças e Sealed (Megas), e em 2x / com algum no 1.5x. Clicar num alvo abre o montador dele.
 - Coringa (Smeargle) pede o tipo de ataque; fica fora da conta até escolher.
 - Cada card mostra se aquele Pokémon está limitando ("sem ele o time caçaria N"). Time sem nenhum alvo lista quem está atrapalhando.
-- Mesma espécie não entra duas vezes (regra do montador: normal/Shiny/Mega).
+- O mesmo registro não entra duas vezes, mas o normal e o Shiny da mesma espécie podem entrar juntos (tiers diferentes).
+- A busca só mostra Pokémon completos da Pokédex: com tier e com imagem.
 - O time vai para o endereço (`?aba=meu-time&time=...`, dá para mandar no Discord) e fica salvo no navegador.
 - Arquivos: `src/lib/customTeam.ts` (lógica), `src/components/team/MyTeam.tsx` (tela). Alterados: `TeamTools.tsx`, `montador-times/page.tsx`.
 
