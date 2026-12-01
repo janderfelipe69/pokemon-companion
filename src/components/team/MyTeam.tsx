@@ -27,7 +27,7 @@ import {
 } from "@/lib/customTeam";
 import { normalize } from "@/lib/pokemonFilters";
 import type { PokedexEntry } from "@/types/pokedex";
-import { POKEMON_TYPES, type PokemonType } from "@/types/pokemon";
+import { POKEMON_TYPES, TIERS, type PokemonType, type Tier } from "@/types/pokemon";
 import { EffectBadge } from "./EffectBadge";
 
 const STORAGE_KEY = "pc:meu-time";
@@ -52,6 +52,7 @@ function Picker({ options, taken, onPick }: { options: TeamOption[]; taken: Set<
   const [query, setQuery] = useState("");
   const [form, setForm] = useState<"" | "shiny" | "normal">("");
   const [type, setType] = useState<PokemonType | "">("");
+  const [tier, setTier] = useState<Tier | "">("");
   const [limit, setLimit] = useState(PAGE);
 
   const list = useMemo(
@@ -60,17 +61,20 @@ function Picker({ options, taken, onPick }: { options: TeamOption[]; taken: Set<
         (o) =>
           matchesQuery(o, query) &&
           (form === "" || (form === "shiny") === o.shiny) &&
+          (!tier || o.tier === tier) &&
           (!type || o.wildcard || o.offensive.includes(type)),
       ),
-    [options, query, form, type],
+    [options, query, form, type, tier],
   );
+  // Só os tiers que existem na lista, na ordem do jogo.
+  const tiersInList = useMemo(() => TIERS.filter((t) => options.some((o) => o.tier === t)), [options]);
   const q = normalize(query);
 
   return (
     <div className="space-y-4 p-4 sm:p-6">
       <h2 className="pr-10 text-lg font-semibold">Escolher Pokémon</h2>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <span className="relative block flex-1">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <span className="relative block min-w-56 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
           <input
             type="search"
@@ -89,6 +93,17 @@ function Picker({ options, taken, onPick }: { options: TeamOption[]; taken: Set<
             </button>
           ))}
         </div>
+        <select
+          value={tier}
+          onChange={(e) => { setTier(e.target.value as Tier | ""); setLimit(PAGE); }}
+          aria-label="Tier"
+          className="rounded-lg border border-line bg-raised px-3 py-2.5 text-sm text-fg"
+        >
+          <option value="">Qualquer tier</option>
+          {tiersInList.map((t) => (
+            <option key={t} value={t}>{t}</option>
+          ))}
+        </select>
         <select
           value={type}
           onChange={(e) => { setType(e.target.value as PokemonType | ""); setLimit(PAGE); }}
