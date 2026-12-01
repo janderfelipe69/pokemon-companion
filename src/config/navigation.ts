@@ -6,6 +6,7 @@ import {
   ScrollText,
   Map,
   Swords,
+  Dices,
   Gauge,
   Trophy,
   Gem,
@@ -55,6 +56,7 @@ export const mainNav: NavItem[] = [
   { href: "/rotas-farm", label: "Rotas de farm", description: "Sugestões de locais para farmar", icon: Map, group: "consultar", hidden: true },
 
   { href: "/montador-times", label: "Montador de times", description: "Monte times que batem a efetividade do alvo", icon: Swords, group: "ferramentas" },
+  { href: "/roleta", label: "Roleta de Pokémon", description: "Sem saber o que caçar? Gire e deixe a sorte decidir", icon: Dices, group: "ferramentas" },
   { href: "/teste-de-dano", label: "Teste de dano", description: "Divida a rotação e veja até que hazard vai", icon: Gauge, group: "ferramentas" },
   { href: "/custo-de-star", label: "Custo de Star", description: "Calcule o custo para subir as stars do Pokémon", icon: Star, group: "ferramentas" },
   { href: "/pokelog", label: "Pokélog", description: "Registro de capturas e eventos", icon: ScrollText, group: "ferramentas", hidden: true },

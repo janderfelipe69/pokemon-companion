@@ -335,3 +335,10 @@ Pokémon cadastrados pelo admin guardam `name: "Conkeldurr"` + `variant: "Shiny"
 
 ## Teste de dano: lure flexível no 2x2x2
 Marcar mais lures do que duplas (mais de 3) não dá mais erro: todos os marcados passam a poder ser tank. O solver (`src/lib/damageTest/solver.ts`) aceita qualquer divisão com pelo menos 1 marcado por dupla, mesmo com dois marcados juntos; em cada dupla só 1 faz o lure (o de maior dano na ordem da Pokébar) e o outro joga como normal. O resultado avisa quando o modo flexível foi usado (`flexLure`).
+
+## Roleta de Pokémon (`/roleta`, em Ferramentas)
+- Para quem não sabe o que caçar: adiciona na roleta os Pokémon que consegue caçar (busca com "sh", filtros de forma, tier e tipo, "adicionar todos os da lista"), gira e a sorte decide. Sem limite de quantidade.
+- Chance igual para todos (100% ÷ quantidade: 2 = 50%, 3 = 33,3333%...). O sorteio usa `crypto.getRandomValues`, e o ponteiro sempre para dentro da fatia sorteada.
+- Animação: aro dourado com lâmpadas piscando, ponteiro que dá tranco e "toc" a cada divisória, desaceleração longa, fanfarra, confete e janela do resultado (girar de novo / tirar da roleta). Botão de som liga e desliga. Respeita "reduzir movimento".
+- Não trava com muitos Pokémon: a roleta é desenhada uma vez em canvas e gira por CSS. Com poucos aparecem imagem e nome; com muitos só as cores (o nome sai no resultado).
+- A lista fica salva no navegador. Arquivos: `src/lib/roulette.ts` (lógica), `src/components/roleta/` (Roulette, drawWheel, effects), `src/app/roleta/page.tsx`, item novo em `src/config/navigation.ts`.
