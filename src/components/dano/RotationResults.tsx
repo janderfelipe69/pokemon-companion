@@ -47,6 +47,11 @@ function TeamCard({ index, total, required, members, lookup }: { index: number; 
                 <Cherry className="size-3" aria-hidden /> berry
               </span>
             )}
+            {(m.debuff ?? 0) > 0 && (
+              <span className="inline-flex items-center rounded-md border border-red-400/40 px-1.5 py-0.5 text-xs text-red-400" title={`Debuff: -${m.debuff}% de dano`}>
+                -{m.debuff}%
+              </span>
+            )}
             <b className="tabular-nums">{fmtK(m.dmg)}</b>
           </li>
         ))}
@@ -122,6 +127,7 @@ function ModeSection({ m, lookup }: { m: ModeAnalysis; lookup: Lookup }) {
           {b ? `${fx.damageDealt} dano causado · ${fx.damageTaken} dano recebido` : "sem penalidades"} · Drops: {dropsFor(b)} · Diferença entre times:{" "}
           <b className="text-fg">{fmtK(plan.spread)}</b> · Menor margem: <b className="text-fg">{fmtK(plan.minMargin)}</b>
           {r.runePct > 0 && <> · Runas: <b className="text-fg">+{fmtNum(r.runePct)}%</b></>}
+          {r.debuffCount > 0 && <> · Debuff: <b className="text-red-400">{r.debuffCount} {r.debuffCount === 1 ? "pokémon" : "pokémons"} com dano reduzido</b></>}
           {r.berryCount > 0 && <> · Brute Berry: <b className="text-fg">{r.berryCount} {r.berryCount === 1 ? "pokémon" : "pokémons"} (+{BRUTE_BERRY_PCT}% cada)</b></>}
         </p>
         {r.flexLure && (

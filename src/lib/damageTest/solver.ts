@@ -4,8 +4,19 @@ import { HAZARDS, requiredDamage } from "./hazards";
 /** Bônus de dano (em %) que a Brute Berry dá ao Pokémon que a usa. Soma com o da runa. */
 export const BRUTE_BERRY_PCT = 5;
 
+/**
+ * Debuffs de dano (em %) para quando o Pokémon não bate a efetividade máxima da hunt.
+ * Contra 2x, um Pokémon que bate 1,5x rende 25% menos (1,5 ÷ 2 = 0,75) e um que bate 1x rende 50% menos (1 ÷ 2 = 0,5).
+ */
+export const DEBUFF_OPTIONS = [
+  { pct: 25, label: "-25%", hint: "bate 1,5x" },
+  { pct: 50, label: "-50%", hint: "bate 1x" },
+] as const;
+export type DebuffPct = 0 | 25 | 50;
+
 /** Pokémon já validado: tem nome e dano maior que zero. `dmg` em k, sem o bônus da runa nem da Brute Berry. */
-export type Mon = { id: string | null; name: string; dmg: number; lure: boolean; berry?: boolean };
+/** `dmg` em k, sem runa, berry nem debuff. `debuff` em % de dano a menos (0, 25 ou 50). */
+export type Mon = { id: string | null; name: string; dmg: number; lure: boolean; berry?: boolean; debuff?: number };
 
 /**
  * Ordem de cada rotação, igual à da Pokébar: quem tem lure primeiro, depois o Pokémon normal
@@ -54,7 +65,7 @@ export type Fallback = { teams: TeamPlan[]; worst: number; spread: number };
 
 export type Objective = "equal" | "max-min";
 
-export type SolveOk = { ok: true; required: number; plan: Plan | null; fallback: Fallback | null; lureCount: number; runePct: number; berryCount: number; /** Marcou mais lures do que times: todos os marcados podem ser tank. */ flexLure: boolean };
+export type SolveOk = { ok: true; required: number; plan: Plan | null; fallback: Fallback | null; lureCount: number; runePct: number; berryCount: number; debuffCount: number; /** Marcou mais lures do que times: todos os marcados podem ser tank. */ flexLure: boolean };
 export type SolveError = { ok: false; kind: "count" | "lure"; message: string };
 export type SolveResult = SolveOk | SolveError;
 
@@ -87,7 +98,8 @@ export function solve(mons: readonly Mon[], opts: { required: number; mode: Mode
   const { size: S, groups: K } = mode;
   const req = round1(required);
   // A runa vale para todos; a Brute Berry só para quem a usa. Os dois bônus somam (ex.: runa 6% + berry 5% = +11%).
-  const pool = mons.map((m) => ({ ...m, dmg: round1(m.dmg * (1 + (runePct + (m.berry ? BRUTE_BERRY_PCT : 0)) / 100)) }));
+  // O debuff (efetividade menor que a máxima) multiplica por cima dos bônus: dano × (1 + bônus) × (1 − debuff).
+  const pool = mons.map((m) => ({ ...m, dmg: round1(m.dmg * (1 + (runePct + (m.berry ? BRUTE_BERRY_PCT : 0)) / 100) * (1 - (m.debuff ?? 0) / 100)) }));
   const N = pool.length;
 
   if (N !== S * K) {
@@ -147,7 +159,7 @@ export function solve(mons: readonly Mon[], opts: { required: number; mode: Mode
   };
   rec(0);
 
-  return { ok: true, required: req, plan, fallback, lureCount, runePct, berryCount: pool.filter((p) => p.berry).length, flexLure };
+  return { ok: true, required: req, plan, fallback, lureCount, runePct, berryCount: pool.filter((p) => p.berry).length, debuffCount: pool.filter((p) => (p.debuff ?? 0) > 0).length, flexLure };
 }
 
 /** Maior hazard que o time fecha em um modo (ou o tipo de erro que impediu a conta). */

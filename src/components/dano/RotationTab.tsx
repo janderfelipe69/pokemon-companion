@@ -4,7 +4,7 @@ import { useEffect, useState, type Dispatch } from "react";
 import { Cherry, Copy, Eraser, Plus, Shield, TriangleAlert, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import type { DexOption, Indexed } from "@/lib/damageTest/search";
-import { analyze, BRUTE_BERRY_PCT, highestHazard, MODES } from "@/lib/damageTest/solver";
+import { analyze, BRUTE_BERRY_PCT, DEBUFF_OPTIONS, highestHazard, MODES, type DebuffPct } from "@/lib/damageTest/solver";
 import { MAX_SLOTS, toMons, type Action, type DamageState, type Slot } from "@/lib/damageTest/state";
 import { AttackRune } from "./AttackRune";
 import { PokemonCombobox } from "./PokemonCombobox";
@@ -32,7 +32,7 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
     return () => clearTimeout(t);
   }, [confirmDelete]);
 
-  const signature = JSON.stringify([state.cur, state.teams.map((t) => [t.rune, t.slots.map((s) => [s.id ?? s.name, s.dmg, s.lure, s.berry])])]);
+  const signature = JSON.stringify([state.cur, state.teams.map((t) => [t.rune, t.slots.map((s) => [s.id ?? s.name, s.dmg, s.lure, s.berry, s.debuff])])]);
   const shown = result && result.cur === state.cur ? result : null;
   const stale = shown !== null && shown.sig !== signature;
   const filled = team.slots.filter((s) => nameOf(s).trim()).length;
@@ -106,6 +106,7 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
           <span className="w-28">Dano (k)</span>
           <span className="w-16 text-center">Lure</span>
           <span className="w-16 text-center">Berry</span>
+          <span className="w-24">Debuff</span>
           <span className="w-9" />
         </div>
         <ul className="space-y-2">
@@ -154,6 +155,19 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
                 <Cherry className="size-4" aria-hidden />
                 <span className="sr-only">Usa Brute Berry</span>
               </label>
+              <select
+                aria-label={`Debuff de dano de ${nameOf(s) || `Pokémon ${i + 1}`}`}
+                title="Debuff de dano para hunt em que o Pokémon não bate 2x: -25% se bate 1,5x, -50% se bate 1x"
+                className={`${inputClass} w-24 px-2`}
+                value={s.debuff}
+                disabled={!s.id && !s.name}
+                onChange={(e) => dispatch({ type: "debuff", slot: i, value: Number(e.target.value) as DebuffPct })}
+              >
+                <option value={0}>Sem</option>
+                {DEBUFF_OPTIONS.map((o) => (
+                  <option key={o.pct} value={o.pct}>{o.label} ({o.hint})</option>
+                ))}
+              </select>
               <button type="button" className={btnIcon} aria-label={`Remover espaço ${i + 1}`} onClick={() => dispatch({ type: "remove-slot", slot: i })}>
                 <X className="size-4" aria-hidden />
               </button>
@@ -180,6 +194,11 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
           <p>
             <b className="text-fg">Berry:</b> simula a <b className="text-fg">Brute Berry</b> (+{BRUTE_BERRY_PCT}% de dano só no pokémon marcado, dura 1 h). Marque em quantos quiser, até nos 6, e veja até qual hazard dá para subir antes de
             comprar. Digite o dano <b className="text-fg">sem</b> a berry; o app soma o bônus (junto com o da runa).
+          </p>
+          <p>
+            <b className="text-fg">Debuff:</b> para hunt em que o Pokémon não bate a efetividade máxima (2x): escolha <b className="text-fg">-25%</b> se ele bate 1,5x ou{" "}
+            <b className="text-fg">-50%</b> se bate 1x. O app tira essa parte do dano dele e fecha a rotação já com o debuff, para você ver se o dano ainda fecha. Digite o dano normal
+            (sem debuff), como o jogo mostra.
           </p>
           <p>Digite o dano que o jogo mostra para cada pokémon. Os Pokémon e os danos ficam salvos neste navegador: da próxima vez, só atualize os danos.</p>
         </div>
