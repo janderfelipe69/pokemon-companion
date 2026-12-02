@@ -5,12 +5,12 @@ import { HAZARDS, requiredDamage } from "./hazards";
 export const BRUTE_BERRY_PCT = 5;
 
 /**
- * Debuffs de dano (em %) para quando o Pokémon não bate a efetividade máxima da hunt.
- * Contra 2x, um Pokémon que bate 1,5x rende 25% menos (1,5 ÷ 2 = 0,75) e um que bate 1x rende 50% menos (1 ÷ 2 = 0,5).
+ * Debuffs de dano (em %) para quando o Pokémon não bate a efetividade máxima da hunt (2x):
+ * bater 1,75x tira 25% do dano e bater 1,5x tira 50%.
  */
 export const DEBUFF_OPTIONS = [
-  { pct: 25, label: "-25%", hint: "bate 1,5x" },
-  { pct: 50, label: "-50%", hint: "bate 1x" },
+  { pct: 25, label: "-25%", hint: "1,75x" },
+  { pct: 50, label: "-50%", hint: "1,5x" },
 ] as const;
 export type DebuffPct = 0 | 25 | 50;
 
