@@ -346,3 +346,10 @@ Marcar mais lures do que duplas (mais de 3) não dá mais erro: todos os marcado
 ## Teste de dano: debuff por Pokémon
 - Cada Pokémon da lista ganhou o campo **Debuff**: `Sem`, `-12,5%` (bate 1,75x na hunt), `-25%` (bate 1,5x) ou `-50%` (bate 1x). O dano é proporcional à efetividade (medido no jogo: 1x = 145.427 e 2x = 290.856); 1,75x e 1,5x seguem a mesma proporção, mas não foram medidos. Digite o dano normal; o app aplica o debuff e monta a rotação já com ele.
 - Conta no solver: dano × (1 + runa + berry) × (1 − debuff). O resultado mostra o selo `-25%`/`-50%` no Pokémon e um aviso no resumo. Salvo no navegador junto com o resto (`Slot.debuff`; salvamentos antigos entram como sem debuff).
+
+## Hazards = Bênçãos de Arceus (níveis 0 a 30)
+- A aba "Efeitos de cada hazard" agora vai do **0 ao 30** (`HAZARD_LEVELS`, `MAX_HAZARD` em `src/lib/damageTest/hazards.ts`). O padrão por nível bate com os prints do jogo (níveis 0, 1, 2 e 11): -3% dano causado, +5% dano recebido, -1% crítico, +1% sofrer crítico, +5% XP, +0,5% saque.
+- Colunas novas: **Amuleto Shiny** (+2% por nível) e **Evasão e precisão selvagem** (começa no 5 com 1% e sobe 1% por nível; o jogo mostra 7% no 11). A "Precision" que o time precisa continua sendo 5 por 1% de evasão.
+- Drops: Legend a partir do 5, Mythic a partir do 10 e **Sealed Legend/Mythic a partir do 11**.
+- **Dano exigido** só existe até o 17 (`HAZARD_DAMAGE`). Do 18 ao 30 aparece "—" e o teste de dano continua calculando até o 17. Para liberar mais, é só acrescentar o dano medido de cada nível em `HAZARD_DAMAGE`.
+- Do 12 ao 30 os efeitos seguem o mesmo padrão (só vimos os níveis 0, 1, 2 e 11 em print).
