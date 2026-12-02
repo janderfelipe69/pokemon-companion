@@ -15,7 +15,7 @@ export type Slot = {
   lure: boolean;
   /** Usa Brute Berry (+5% de dano só neste Pokémon). */
   berry: boolean;
-  /** Debuff de dano, em %: 25 se o Pokémon bate 1,5x na hunt, 50 se bate 1x. `0` = sem debuff. */
+  /** Debuff de dano, em %: 12,5 se o Pokémon bate 1,75x na hunt, 25 se bate 1,5x, 50 se bate 1x. `0` = sem debuff (2x). */
   debuff: DebuffPct;
   /** Último dano já registrado no histórico (para detectar mudanças). */
   prev: number;
@@ -179,7 +179,7 @@ export function parseSaved(raw: string | null): DamageState | null {
         dmg: str(s.dmg),
         lure: s.lure === true,
         berry: s.berry === true,
-        debuff: s.debuff === 25 || s.debuff === 50 ? s.debuff : 0,
+        debuff: s.debuff === 12.5 || s.debuff === 25 || s.debuff === 50 ? s.debuff : 0,
         prev: num(s.prev),
       }));
       // Antes a runa era uma só para todos os times: quem salvou assim passa a ter esse valor em cada time.

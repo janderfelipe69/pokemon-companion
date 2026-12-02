@@ -344,5 +344,5 @@ Marcar mais lures do que duplas (mais de 3) não dá mais erro: todos os marcado
 - A lista fica salva no navegador. Arquivos: `src/lib/roulette.ts` (lógica), `src/components/roleta/` (Roulette, drawWheel, effects), `src/app/roleta/page.tsx`, item novo em `src/config/navigation.ts`.
 
 ## Teste de dano: debuff por Pokémon
-- Cada Pokémon da lista ganhou o campo **Debuff**: `Sem`, `-25%` (bate 1,75x na hunt) ou `-50%` (bate 1,5x). Digite o dano normal; o app aplica o debuff e monta a rotação já com ele.
+- Cada Pokémon da lista ganhou o campo **Debuff**: `Sem`, `-12,5%` (bate 1,75x na hunt), `-25%` (bate 1,5x) ou `-50%` (bate 1x). O dano é proporcional à efetividade (medido no jogo: 1x = 145.427 e 2x = 290.856); 1,75x e 1,5x seguem a mesma proporção, mas não foram medidos. Digite o dano normal; o app aplica o debuff e monta a rotação já com ele.
 - Conta no solver: dano × (1 + runa + berry) × (1 − debuff). O resultado mostra o selo `-25%`/`-50%` no Pokémon e um aviso no resumo. Salvo no navegador junto com o resto (`Slot.debuff`; salvamentos antigos entram como sem debuff).

@@ -106,7 +106,7 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
           <span className="w-28">Dano (k)</span>
           <span className="w-16 text-center">Lure</span>
           <span className="w-16 text-center">Berry</span>
-          <span className="w-28">Debuff</span>
+          <span className="w-36">Debuff</span>
           <span className="w-9" />
         </div>
         <ul className="space-y-2">
@@ -157,15 +157,15 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
               </label>
               <select
                 aria-label={`Debuff de dano de ${nameOf(s) || `Pokémon ${i + 1}`}`}
-                title="Debuff de dano para hunt em que o Pokémon não bate 2x: -25% se bate 1,75x, -50% se bate 1,5x"
-                className={`${inputClass} w-28 px-2`}
+                title="Debuff de dano para hunt em que o Pokémon não bate 2x: -12,5% se bate 1,75x, -25% se bate 1,5x, -50% se bate 1x"
+                className={`${inputClass} w-36 px-2`}
                 value={s.debuff}
                 disabled={!s.id && !s.name}
                 onChange={(e) => dispatch({ type: "debuff", slot: i, value: Number(e.target.value) as DebuffPct })}
               >
-                <option value={0}>Sem</option>
+                <option value={0}>Sem (2x)</option>
                 {DEBUFF_OPTIONS.map((o) => (
-                  <option key={o.pct} value={o.pct}>{o.label} ({o.hint})</option>
+                  <option key={o.pct} value={o.pct}>{o.hint} ({o.label})</option>
                 ))}
               </select>
               <button type="button" className={btnIcon} aria-label={`Remover espaço ${i + 1}`} onClick={() => dispatch({ type: "remove-slot", slot: i })}>
@@ -196,9 +196,9 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
             comprar. Digite o dano <b className="text-fg">sem</b> a berry; o app soma o bônus (junto com o da runa).
           </p>
           <p>
-            <b className="text-fg">Debuff:</b> para hunt em que o Pokémon não bate a efetividade máxima (2x): escolha <b className="text-fg">-25%</b> se ele bate 1,75x ou{" "}
-            <b className="text-fg">-50%</b> se bate 1,5x. O app tira essa parte do dano dele e fecha a rotação já com o debuff, para você ver se o dano ainda fecha. Digite o dano normal
-            (sem debuff), como o jogo mostra.
+            <b className="text-fg">Debuff:</b> para hunt em que o Pokémon não bate a efetividade máxima (2x), escolha em quanto ele bate:{" "}
+            <b className="text-fg">1,75x</b> (-12,5%), <b className="text-fg">1,5x</b> (-25%) ou <b className="text-fg">1x</b> (-50%). O dano é proporcional à efetividade, então o app
+            tira essa parte do dano dele e fecha a rotação já com o debuff, para você ver se o dano ainda fecha. Digite o dano normal (o de 2x), como o jogo mostra.
           </p>
           <p>Digite o dano que o jogo mostra para cada pokémon. Os Pokémon e os danos ficam salvos neste navegador: da próxima vez, só atualize os danos.</p>
         </div>

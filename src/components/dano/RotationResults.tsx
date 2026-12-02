@@ -48,8 +48,8 @@ function TeamCard({ index, total, required, members, lookup }: { index: number; 
               </span>
             )}
             {(m.debuff ?? 0) > 0 && (
-              <span className="inline-flex items-center rounded-md border border-red-400/40 px-1.5 py-0.5 text-xs text-red-400" title={`Debuff: -${m.debuff}% de dano`}>
-                -{m.debuff}%
+              <span className="inline-flex items-center rounded-md border border-red-400/40 px-1.5 py-0.5 text-xs text-red-400" title={`Debuff: -${fmtNum(m.debuff ?? 0)}% de dano`}>
+                -{fmtNum(m.debuff ?? 0)}%
               </span>
             )}
             <b className="tabular-nums">{fmtK(m.dmg)}</b>

@@ -5,17 +5,20 @@ import { HAZARDS, requiredDamage } from "./hazards";
 export const BRUTE_BERRY_PCT = 5;
 
 /**
- * Debuffs de dano (em %) para quando o Pokémon não bate a efetividade máxima da hunt (2x):
- * bater 1,75x tira 25% do dano e bater 1,5x tira 50%.
+ * Debuffs de dano (em %) para quando o Pokémon não bate a efetividade máxima da hunt (2x).
+ * O dano é proporcional à efetividade (medido no jogo: neutro 1x = 145.427 e 2x = 290.856, exatamente o dobro),
+ * então o dano que sobra é efetividade ÷ 2: 1,75x fica com 87,5% (-12,5%), 1,5x com 75% (-25%) e 1x com 50% (-50%).
+ * Só o 1x e o 2x foram medidos; 1,75x e 1,5x seguem a mesma proporção.
  */
 export const DEBUFF_OPTIONS = [
-  { pct: 25, label: "-25%", hint: "1,75x" },
-  { pct: 50, label: "-50%", hint: "1,5x" },
+  { pct: 12.5, label: "-12,5%", hint: "1,75x" },
+  { pct: 25, label: "-25%", hint: "1,5x" },
+  { pct: 50, label: "-50%", hint: "1x" },
 ] as const;
-export type DebuffPct = 0 | 25 | 50;
+export type DebuffPct = 0 | 12.5 | 25 | 50;
 
 /** Pokémon já validado: tem nome e dano maior que zero. `dmg` em k, sem o bônus da runa nem da Brute Berry. */
-/** `dmg` em k, sem runa, berry nem debuff. `debuff` em % de dano a menos (0, 25 ou 50). */
+/** `dmg` em k, sem runa, berry nem debuff. `debuff` em % de dano a menos (0, 12,5, 25 ou 50). */
 export type Mon = { id: string | null; name: string; dmg: number; lure: boolean; berry?: boolean; debuff?: number };
 
 /**
