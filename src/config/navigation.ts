@@ -53,6 +53,7 @@ export const mainNav: NavItem[] = [
   { href: "/medalhas", label: "Medalhas", description: "O que cada medalha dá e presets por buff", icon: Medal, group: "consultar" },
   { href: "/tiers", label: "Tiers e valores", description: "Classificações e valores de referência", icon: Layers, group: "consultar" },
   { href: "/drops", label: "Drops de talentos", description: "Origem e chances de talentos", icon: Sparkles, group: "consultar" },
+  { href: "/guia-atk5", label: "Guia ATK 5", description: "Pokelogs para chegar aos 1.600 pontos", icon: Trophy, group: "consultar" },
   { href: "/rotas-farm", label: "Rotas de farm", description: "Sugestões de locais para farmar", icon: Map, group: "consultar", hidden: true },
 
   { href: "/montador-times", label: "Montador de times", description: "Monte times que batem a efetividade do alvo", icon: Swords, group: "ferramentas" },
