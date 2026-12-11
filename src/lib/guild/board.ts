@@ -149,7 +149,7 @@ export function computeBoard(current: GuildExport, previous: GuildExport | null 
   const sections: BoardSection[] = tiers
     .map((tier) => ({
       tier,
-      members: rows.filter((r) => r.rank === tier).sort((a, b) => b.total - a.total),
+      members: rows.filter((r) => r.rank === tier).sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base", numeric: true })),
     }))
     .filter((s) => s.members.length > 0);
 

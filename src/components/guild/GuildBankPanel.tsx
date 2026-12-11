@@ -53,7 +53,7 @@ export function GuildBankPanel({ board }: { board: Board }) {
       )}
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-left text-sm">
+        <table className="w-full min-w-[820px] text-left text-sm">
           <thead>
             <tr className="border-b border-line text-xs text-muted">
               <th className="py-2 pr-3 font-medium">Membro</th>
@@ -63,6 +63,8 @@ export function GuildBankPanel({ board }: { board: Board }) {
                 </th>
               ))}
               <th className="px-2 py-2 text-right font-medium">Banco</th>
+              <th className="px-2 py-2 text-right font-medium">Diárias</th>
+              <th className="px-2 py-2 text-right font-medium">Doações</th>
               <th className="px-2 py-2 text-right font-medium">Semana atual</th>
               <th className="px-2 py-2 text-right font-medium">Mês</th>
               <th className="py-2 pl-3 font-medium">Situação</th>
@@ -86,6 +88,8 @@ export function GuildBankPanel({ board }: { board: Board }) {
                     );
                   })}
                   <td className={`px-2 py-2 text-right font-semibold tabular-nums ${tone(r.bank)}`}>{signed(r.bank)}</td>
+                  <td className="px-2 py-2 text-right tabular-nums text-muted">{r.points}</td>
+                  <td className="px-2 py-2 text-right tabular-nums text-muted">{r.donations}</td>
                   <td className="px-2 py-2 text-right tabular-nums">
                     {r.total}/{GUILD_RULES.goal}
                   </td>
@@ -102,7 +106,7 @@ export function GuildBankPanel({ board }: { board: Board }) {
         </table>
       </div>
       <p className="text-xs text-muted">
-        Colunas de datas = saldo de cada semana fechada (total - {GUILD_RULES.goal}); passe o mouse para ver os pontos da semana. “–” = ainda
+        Diárias e Doações = pontos da semana atual. Colunas de datas = saldo de cada semana fechada (total - {GUILD_RULES.goal}); passe o mouse para ver os pontos da semana. “–” = ainda
         não estava na guilda.
       </p>
     </Card>

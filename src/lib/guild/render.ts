@@ -1,27 +1,24 @@
 import { GUILD_RULES, parseExportedAt, type Board, type BoardRow } from "./board";
 
 /**
- * Desenha a imagem de progresso da guilda num <canvas>, no estilo da janela "Guilda" do jogo
- * (azul-marinho, painel lateral com emblema e mural, cartões por membro).
- * Tudo é mostrado em PONTOS (nenhum valor de saldo).
+ * Desenha a imagem de progresso da guilda num <canvas>, no estilo da janela "Guilda" do jogo (azul-marinho).
+ * Tudo é mostrado em PONTOS (nenhum valor de saldo). Dentro de cada cargo, os membros ficam em ordem alfabética.
  *
- * As coordenadas são "lógicas" (1200 px de largura). Quem chama pode aplicar
+ * As coordenadas são "lógicas" (1000 px de largura). Quem chama pode aplicar
  * ctx.scale(2, 2) para uma imagem mais nítida.
  */
 
-export const BOARD_WIDTH = 1200;
+export const BOARD_WIDTH = 1000;
 
 const FONT = '"DejaVu Sans", Verdana, "Segoe UI", Arial, sans-serif';
 /** Altura da linha de base em relação ao topo do texto (DejaVu Sans). */
 const ASCENT = 0.928;
 
 const rgb = (r: number, g: number, b: number) => `rgb(${r}, ${g}, ${b})`;
-// Azul-marinho do jogo
 const BG = rgb(9, 21, 43);
 const PANEL = rgb(16, 39, 73);
 const PANEL_LINE = rgb(32, 66, 112);
 const CARD = rgb(20, 47, 86);
-const CARD_ALT = rgb(24, 55, 99);
 const TRACK = rgb(11, 28, 54);
 const TITLE_TOP = rgb(30, 70, 120);
 const TITLE_BOTTOM = rgb(16, 43, 82);
@@ -39,8 +36,6 @@ const TEAL_BG = rgb(18, 58, 66);
 const AMBER_BG = rgb(60, 48, 34);
 const GOLD_BG = rgb(58, 50, 30);
 const VIOLET_BG = rgb(38, 40, 82);
-const RISK_BG = rgb(70, 36, 48);
-const BLUE_BG = rgb(20, 56, 100);
 const GREEN_DOT = rgb(70, 214, 110);
 const GRAY_DOT = rgb(118, 130, 150);
 
@@ -48,16 +43,18 @@ const GRAY_DOT = rgb(118, 130, 150);
 const W = BOARD_WIDTH;
 const margin = 30;
 const contentW = W - margin * 2;
-const titleH = 58;
-const topGap = 18;
-const topH = 290;
+const titleH = 64;
+const headTop = titleH + 18;
+const headH = 104;
+const tilesGap = 14;
+const tilesH = 76;
 const legendH = 56;
-const tableHeadH = 30;
-const sectionHeadH = 38;
-const rowH = 42;
-const cardH = 36;
-const noteH = 20;
-const footerBaseH = 62;
+const tableHeadH = 26;
+const sectionHeadH = 44;
+const rowH = 60;
+const cardH = 52;
+const noteH = 22;
+const footerBaseH = 44;
 
 type Note = { text: string; color: string };
 
@@ -69,7 +66,7 @@ function fmtExportedAt(text: string): string {
   return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-/** Avisos do rodapé (dados incompletos, entradas e saídas). A altura da imagem depende deles. */
+/** Avisos do rodapé (só aparecem quando há o que avisar). A altura da imagem depende deles. */
 function footerNotes(board: Board): Note[] {
   const notes: Note[] = [];
   const bank = board.bank;
@@ -77,15 +74,12 @@ function footerNotes(board: Board): Note[] {
     const incomplete = bank.closedWeeks.filter((w) => w.incomplete);
     if (incomplete.length) {
       notes.push({
-        text: `Atenção: sem exportação no domingo da semana de ${incomplete.map((w) => fmtDay(w.start)).join(", ")}. Os pontos do fim dela podem ter ficado de fora do banco.`,
+        text: `Sem exportação no domingo da semana de ${incomplete.map((w) => fmtDay(w.start)).join(", ")}: o fim dela pode estar fora do banco.`,
         color: AMBER,
       });
     }
     if (bank.missingWeeks.length) {
-      notes.push({
-        text: `Sem nenhuma exportação na semana de ${bank.missingWeeks.map(fmtDay).join(", ")}: ninguém ganhou nem perdeu banco nela.`,
-        color: AMBER,
-      });
+      notes.push({ text: `Nenhuma exportação na semana de ${bank.missingWeeks.map(fmtDay).join(", ")}: ela não entrou no banco.`, color: AMBER });
     }
   }
   if (board.joined.length) notes.push({ text: `Entraram na guilda desde a exportação anterior: ${board.joined.join(", ")}`, color: TEAL });
@@ -95,7 +89,7 @@ function footerNotes(board: Board): Note[] {
 
 export function boardHeight(board: Board): number {
   const sectionsH = board.sections.reduce((sum, s) => sum + sectionHeadH + s.members.length * rowH, 0);
-  return titleH + topGap + topH + 16 + legendH + tableHeadH + sectionsH + footerBaseH + footerNotes(board).length * noteH;
+  return headTop + headH + tilesGap + tilesH + 18 + legendH + tableHeadH + sectionsH + footerBaseH + footerNotes(board).length * noteH;
 }
 
 type Ctx = CanvasRenderingContext2D;
@@ -249,152 +243,118 @@ const bankColor = (n: number) => (n > 0 ? TEAL : n < 0 ? RISK : TEXT_MUTED);
 export function drawBoard(ctx: Ctx, board: Board, emblem: CanvasImageSource | null = null): void {
   const p = new Painter(ctx);
   const H = boardHeight(board);
-  const { totals } = board;
   const R = GUILD_RULES;
 
   p.rect(0, 0, W, H, BG);
 
-  // ---- barra de título (como a janela do jogo) ----
+  // ---- barra de título ----
   const titleGrad = ctx.createLinearGradient(0, 0, 0, titleH);
   titleGrad.addColorStop(0, TITLE_TOP);
   titleGrad.addColorStop(1, TITLE_BOTTOM);
   p.rect(0, 0, W, titleH, titleGrad);
   p.line(0, titleH, W, titleH, PANEL_LINE);
-  p.shield(margin, 17, 24, rgb(122, 168, 224));
-  p.text(margin + 36, 14, "Guilda", 24, TEXT_PRIMARY, true);
-  p.text(margin + 36 + p.width("Guilda", 24, true) + 18, 20, "Progresso semanal  ·  pontos + doações + banco", 14, TEXT_SECOND);
-  p.textRight(W - margin, 12, fmtExportedAt(board.exportedAt), 13, TEXT_SECOND);
-  const weekLabel = board.bank ? `Semana ${fmtDay(board.bank.currentWeek.start)} a ${fmtDay(board.bank.currentWeek.end)}  ·  ${board.bank.monthLabel}` : "";
-  if (weekLabel) p.textRight(W - margin, 31, weekLabel, 12, TEXT_MUTED);
+  p.shield(margin, 18, 28, rgb(122, 168, 224));
+  p.text(margin + 40, 15, "Guilda", 28, TEXT_PRIMARY, true);
+  p.text(margin + 40 + p.width("Guilda", 28, true) + 18, 24, "Progresso semanal  ·  pontos + doações + banco", 15, TEXT_SECOND);
+  if (board.bank) {
+    p.textRight(W - margin, 12, `Semana ${fmtDay(board.bank.currentWeek.start)} a ${fmtDay(board.bank.currentWeek.end)}`, 16, TEXT_PRIMARY, true);
+    p.textRight(W - margin, 36, `${board.bank.monthLabel}  ·  atualizado ${fmtExportedAt(board.exportedAt)}`, 12, TEXT_SECOND);
+  } else {
+    p.textRight(W - margin, 22, fmtExportedAt(board.exportedAt), 14, TEXT_SECOND);
+  }
 
-  // ---- painel esquerdo: emblema, nome e números ----
-  const topY = titleH + topGap;
-  const leftW = 330;
-  p.rrect(margin, topY, leftW, topH, 14, PANEL, PANEL_LINE);
-  const lcx = margin + leftW / 2;
-  if (emblem) ctx.drawImage(emblem, lcx - 38, topY + 12, 76, 76);
-  else p.circle(lcx, topY + 50, 34, CARD_ALT, PANEL_LINE, 2);
-  p.textCenter(lcx, topY + 96, p.fit(board.guildLabel, 20, leftW - 32, true), 20, TEXT_PRIMARY, true);
+  // ---- cabeçalho: emblema, nome da guilda, regra e os números que importam ----
+  p.rrect(margin, headTop, contentW, headH, 14, PANEL, PANEL_LINE);
+  if (emblem) ctx.drawImage(emblem, margin + 16, headTop + 16, 72, 72);
+  else p.circle(margin + 52, headTop + 52, 34, CARD, PANEL_LINE, 2);
+  p.text(margin + 104, headTop + 18, p.fit(board.guildLabel, 26, 380, true), 26, TEXT_PRIMARY, true);
+  p.text(margin + 104, headTop + 58, `Meta ${R.goal}/semana  ·  ${R.monthGoal}/mês`, 15, TEXT_SECOND);
+  p.text(margin + 104, headTop + 78, `${R.balancePerPoint} de saldo = 1 ponto  ·  sobra vai pro banco`, 13, TEXT_MUTED);
 
-  // barra de progresso médio (a "barra de nível" do jogo)
-  p.text(margin + 18, topY + 128, "Progresso médio da semana", 12, TEXT_MUTED);
-  p.textRight(margin + leftW - 18, topY + 128, `${totals.avgPct}%`, 12, TEXT_PRIMARY, true);
-  p.bar(margin + 18, topY + 146, leftW - 36, 9, totals.avgPct / 100, BLUE);
-
-  const leader = board.rows.find((r) => r.rank === "Líder");
-  const infoRows: [string, string, string][] = [
-    ["Líder", leader ? leader.name : "—", GOLD],
-    ["Membros", String(board.rows.length), BLUE],
-    ["Pontos (diárias)", String(totals.points), TEAL],
-    ["Pontos (doações)", String(totals.donations), AMBER],
-    ["Total da guilda", String(totals.guild), VIOLET],
+  const hit = board.rows.filter((r) => r.goalHit).length;
+  const stats: [string, string, string][] = [
+    [String(board.rows.length), "membros", BLUE],
+    [String(hit), "bateram a meta", TEAL],
+    [String(board.totals.risk), "em risco", RISK],
   ];
-  infoRows.forEach(([label, value, color], i) => {
-    const ry = topY + 170 + i * 23;
-    p.rrect(margin + 18, ry + 3, 10, 10, 3, color);
-    p.text(margin + 36, ry, label, 13, TEXT_SECOND);
-    p.textRight(margin + leftW - 18, ry, p.fit(value, 13, 150, true), 13, TEXT_PRIMARY, true);
+  stats.forEach(([value, label, color], i) => {
+    const cx = W - margin - 280 + i * 120;
+    p.textCenter(cx, headTop + 18, value, 36, color, true);
+    p.textCenter(cx, headTop + 68, label, 13, TEXT_SECOND);
   });
 
-  // ---- painel direito: mural + destaques ----
-  const rx = margin + leftW + 16;
-  const rw = contentW - leftW - 16;
-  p.rrect(rx, topY, rw, 134, 14, PANEL, PANEL_LINE);
-  p.circle(rx + 22, topY + 24, 5, GOLD);
-  p.text(rx + 36, topY + 14, "Mural da guilda", 16, TEXT_PRIMARY, true);
-  const mural =
-    `Meta mensal ${R.monthGoal} pontos, ${R.goal} por semana. Pontos que sobram vão pro banco e cobrem semanas fracas; o banco zera todo mês. ` +
-    `Daily normal 1, wildscape 2, primal 4. Doação: ${R.balancePerPoint} de saldo = 1 ponto. ` +
-    `Não bateu a meta? 100k por ponto restante. Boss da guilda domingo às 21h30.`;
-  p.wrap(mural, 13, rw - 36)
-    .slice(0, 4)
-    .forEach((line, i) => p.text(rx + 18, topY + 44 + i * 20, line, 13, TEXT_SECOND));
-
-  const tile = (x0: number, y0: number, w: number, h: number, title: string, accent: string, bg: string, member: BoardRow | null, big: string | null, sub: string) => {
-    p.rrect(x0, y0, w, h, 12, bg, accent);
-    p.text(x0 + 14, y0 + 9, title, 11, accent, true);
-    if (member) {
-      const acR = 17;
-      const acCx = x0 + 14 + acR;
-      const acCy = y0 + h - 10 - acR + 2;
-      p.circle(acCx, acCy, acR, TRACK, accent, 2);
-      p.textCenter(acCx, acCy - 6, initialsOf(member.name), 12, accent, true);
-      const nameX = acCx + acR + 10;
-      const avail = x0 + w - 10 - nameX;
-      p.text(nameX, y0 + 28, p.fit(member.name, 15, avail, true), 15, TEXT_PRIMARY, true);
-      p.text(nameX, y0 + 48, p.fit(sub, 12, avail), 12, TEXT_SECOND);
-    } else {
-      p.text(x0 + 14, y0 + 23, big ?? "—", 20, accent, true);
-      p.text(x0 + 14, y0 + h - 19, p.fit(sub, 11, w - 24), 11, TEXT_SECOND);
-    }
-  };
-
+  // ---- cartões de destaque ----
+  const tilesY = headTop + headH + tilesGap;
   const gap = 12;
-  const t1W = (rw - gap * 3) / 4;
-  const t1Y = topY + 146;
-  tile(rx, t1Y, t1W, 68, "TOP NÍVEL", GOLD, GOLD_BG, board.topLevel, null, `Nível ${board.topLevel.level}`);
-  tile(rx + (t1W + gap), t1Y, t1W, 68, "TOP PONTOS", TEAL, TEAL_BG, board.topPoints, null, `Pontos ${board.topPoints.points}`);
-  tile(rx + (t1W + gap) * 2, t1Y, t1W, 68, "TOP DOAÇÕES", AMBER, AMBER_BG, board.topDonations, null, `Doações ${board.topDonations.donations}`);
-  tile(rx + (t1W + gap) * 3, t1Y, t1W, 68, "TOP TOTAL (MEMBROS)", VIOLET, VIOLET_BG, board.topTotal, null, `Pontos ${board.topTotal.total}`);
-
-  const t2W = (rw - gap * 2) / 3;
-  const t2Y = t1Y + 68 + 10;
-  const weeksClosed = board.bank?.closedWeeks.length ?? 0;
-  tile(rx, t2Y, t2W, 66, "BANCO DA GUILDA", BLUE, BLUE_BG, null, signed(totals.bank), `${weeksClosed} ${weeksClosed === 1 ? "semana fechada" : "semanas fechadas"} no mês`);
-  if (board.topBank) tile(rx + t2W + gap, t2Y, t2W, 66, "MAIOR BANCO", TEAL, TEAL_BG, board.topBank, null, `${signed(board.topBank.bank)} pontos`);
-  else tile(rx + t2W + gap, t2Y, t2W, 66, "MAIOR BANCO", TEAL, TEAL_BG, null, "—", "Ninguém com banco positivo ainda");
-  tile(rx + (t2W + gap) * 2, t2Y, t2W, 66, "MEMBROS EM RISCO", RISK, RISK_BG, null, String(totals.risk), `Abaixo de ${R.riskThreshold}% e sem banco pra cobrir`);
+  const tileW = (contentW - gap * 3) / 4;
+  const tile = (i: number, title: string, accent: string, bg: string, member: BoardRow, sub: string) => {
+    const x0 = margin + i * (tileW + gap);
+    p.rrect(x0, tilesY, tileW, tilesH, 12, bg, accent);
+    p.text(x0 + 14, tilesY + 9, title, 11, accent, true);
+    const acR = 18;
+    const acCx = x0 + 14 + acR;
+    const acCy = tilesY + 47;
+    p.circle(acCx, acCy, acR, TRACK, accent, 2);
+    p.textCenter(acCx, acCy - 6, initialsOf(member.name), 13, accent, true);
+    const nameX = acCx + acR + 10;
+    const avail = x0 + tileW - 10 - nameX;
+    p.text(nameX, tilesY + 28, p.fit(member.name, 16, avail, true), 16, TEXT_PRIMARY, true);
+    p.text(nameX, tilesY + 50, p.fit(sub, 13, avail), 13, TEXT_SECOND);
+  };
+  tile(0, "TOP NÍVEL", GOLD, GOLD_BG, board.topLevel, `Nível ${board.topLevel.level}`);
+  tile(1, "TOP PONTOS", TEAL, TEAL_BG, board.topPoints, `Pontos ${board.topPoints.points}`);
+  tile(2, "TOP DOAÇÕES", AMBER, AMBER_BG, board.topDonations, `Doações ${board.topDonations.donations}`);
+  tile(3, "TOP TOTAL (MEMBROS)", VIOLET, VIOLET_BG, board.topTotal, `Pontos ${board.topTotal.total}`);
 
   // ---- legenda ----
-  const ly = topY + topH + 16;
+  const ly = tilesY + tilesH + 18;
   const legend: [string, string][] = [
     [RISK, "Meta não batida"],
     [TEAL, "Meta batida"],
-    [AMBER, "Coberto pelo banco"],
-    [GOLD_BRIGHT, `${R.dailyWeekMax} pontos de diárias = destaque`],
+    [AMBER, "Banco cobre"],
+    [GOLD_BRIGHT, `${R.dailyWeekMax} pts de diárias = destaque`],
   ];
   let lx = margin;
   for (const [color, label] of legend) {
-    p.rrect(lx, ly + 2, 12, 12, 3, color);
-    p.text(lx + 18, ly, label, 12, TEXT_SECOND);
-    lx += 18 + p.width(label, 12) + 26;
+    p.rrect(lx, ly + 3, 14, 14, 4, color);
+    p.text(lx + 22, ly, label, 14, TEXT_SECOND);
+    lx += 22 + p.width(label, 14) + 24;
   }
-  p.circle(lx + 4, ly + 8, 4, GREEN_DOT);
-  p.text(lx + 14, ly, "Online", 12, TEXT_SECOND);
-  lx += 14 + p.width("Online", 12) + 20;
-  p.circle(lx + 4, ly + 8, 4, GRAY_DOT);
-  p.text(lx + 14, ly, "Offline", 12, TEXT_SECOND);
-  p.text(margin, ly + 22, `Nome vermelho = abaixo de ${R.riskThreshold}% da meta e sem banco pra cobrir`, 12, RISK);
-  p.text(margin + 500, ly + 22, board.hasPrevious ? "Nível (+/-N) = nível atual e variação desde a exportação anterior" : "Nível = nível atual", 12, TEXT_MUTED);
+  p.circle(lx + 5, ly + 10, 5, GREEN_DOT);
+  p.text(lx + 16, ly, "Online", 14, TEXT_SECOND);
+  lx += 16 + p.width("Online", 14) + 20;
+  p.circle(lx + 5, ly + 10, 5, GRAY_DOT);
+  p.text(lx + 16, ly, "Offline", 14, TEXT_SECOND);
+  p.text(margin, ly + 26, `Nome vermelho = abaixo de ${R.riskThreshold}% da meta e sem banco pra cobrir`, 13, RISK);
+  p.text(margin + 470, ly + 26, board.hasPrevious ? "Nível (+/-N) = variação desde a exportação anterior" : "Nível = nível atual", 13, TEXT_MUTED);
 
-  // ---- colunas da tabela (relativas a margin) ----
+  // ---- colunas ----
   const x0 = margin;
-  const xName = x0 + 50;
-  const endPts = x0 + 340;
-  const endDon = x0 + 400;
-  const endTot = x0 + 460;
-  const xBar = x0 + 484;
-  const barW = 220;
-  const xMeta = x0 + 726;
-  const endBank = x0 + 930;
-  const xMonth = x0 + 954;
-  const monthBarW = 150;
+  const xName = x0 + 38;
+  const endPts = x0 + 324;
+  const endDon = x0 + 388;
+  const endTot = x0 + 452;
+  const xBar = x0 + 474;
+  const barW = 150;
+  const xMeta = x0 + 642;
+  const endBank = x0 + 824;
+  const endMonth = x0 + contentW - 14;
 
-  const hy = ly + legendH - 16;
-  p.textRight(endPts, hy, "Pontos", 12, TEXT_MUTED);
-  p.textRight(endDon, hy, "Doações", 12, TEXT_MUTED);
-  p.textRight(endTot, hy, "Total", 12, TEXT_MUTED);
-  p.text(xBar, hy, `Progresso (cima: /${R.dailyWeekMax}  baixo: /${R.donationWeekPts})`, 12, TEXT_MUTED);
-  p.text(xMeta, hy, `Meta ${R.goal}`, 12, TEXT_MUTED);
-  p.textRight(endBank, hy, "Banco", 12, TEXT_MUTED);
-  p.text(xMonth, hy, `Mês (/${R.monthGoal})`, 12, TEXT_MUTED);
+  const hy = ly + legendH - 4;
+  p.textRight(endPts, hy, "Pontos", 13, TEXT_MUTED);
+  p.textRight(endDon, hy, "Doações", 13, TEXT_MUTED);
+  p.textRight(endTot, hy, "Total", 13, TEXT_MUTED);
+  p.text(xBar, hy, `cima /${R.dailyWeekMax}  baixo /${R.donationWeekPts}`, 12, TEXT_MUTED);
+  p.text(xMeta, hy, `Meta ${R.goal}`, 13, TEXT_MUTED);
+  p.textRight(endBank, hy, "Banco", 13, TEXT_MUTED);
+  p.textRight(endMonth, hy, "Mês", 13, TEXT_MUTED);
 
-  // ---- seções e cartões dos membros ----
-  let y = hy + 22;
+  // ---- seções e cartões (ordem alfabética, definida no cálculo do quadro) ----
+  let y = hy + tableHeadH;
   for (const section of board.sections) {
-    p.text(x0 + 4, y + 8, `${section.tier} (${section.members.length})`, 14, TEXT_PRIMARY, true);
-    const labelW = p.width(`${section.tier} (${section.members.length})`, 14, true);
-    p.line(x0 + labelW + 16, y + 17, W - margin, y + 17, PANEL_LINE);
+    const title = `${section.tier} (${section.members.length})`;
+    p.text(x0 + 4, y + 10, title, 17, TEXT_PRIMARY, true);
+    p.line(x0 + p.width(title, 17, true) + 18, y + 21, W - margin, y + 21, PANEL_LINE);
     y += sectionHeadH;
 
     for (const r of section.members) {
@@ -410,53 +370,43 @@ export function drawBoard(ctx: Ctx, board: Board, emblem: CanvasImageSource | nu
         p.rrect(x0, y, contentW, cardH, 10, CARD, r.atRisk ? rgb(120, 60, 66) : PANEL_LINE);
       }
 
-      // avatar e status
-      p.circle(x0 + 24, cy, 14, TRACK, max ? GOLD_BRIGHT : PANEL_LINE, max ? 2 : 1);
-      p.textCenter(x0 + 24, cy - 5, initialsOf(r.name), 11, max ? GOLD_BRIGHT : TEXT_SECOND);
-      p.circle(x0 + 35, cy + 10, 4.5, r.status === "online" ? GREEN_DOT : GRAY_DOT, max ? rgb(60, 50, 30) : CARD, 1.5);
-
-      // nome, nível, dias offline
+      // status, nome, nível, dias offline
+      p.circle(x0 + 20, cy, 6, r.status === "online" ? GREEN_DOT : GRAY_DOT);
       const nameColor = max ? GOLD_BRIGHT : r.atRisk ? RISK : TEXT_PRIMARY;
-      p.text(xName, cy - 15, r.name, 14, nameColor, true);
-      if (max) p.text(xName + p.width(r.name, 14, true) + 6, cy - 15, "★", 14, GOLD_BRIGHT, true);
-      let sub = `Nível ${r.level}`;
-      p.text(xName, cy + 1, sub, 11, TEXT_MUTED);
-      let subX = xName + p.width(sub, 11);
+      const nameTxt = p.fit(r.name, 17, 246 - (max ? 24 : 0), true);
+      p.text(xName, cy - 20, nameTxt, 17, nameColor, true);
+      if (max) p.text(xName + p.width(nameTxt, 17, true) + 6, cy - 20, "★", 17, GOLD_BRIGHT, true);
+      const lvl = `Nível ${r.level}`;
+      p.text(xName, cy + 2, lvl, 13, TEXT_MUTED);
+      let subX = xName + p.width(lvl, 13);
       if (r.levelDelta !== null && r.levelDelta !== 0) {
         const deltaTxt = r.levelDelta > 0 ? ` (+${r.levelDelta})` : ` (${r.levelDelta})`;
-        p.text(subX, cy + 1, deltaTxt, 11, r.levelDelta > 0 ? TEAL : RISK);
-        subX += p.width(deltaTxt, 11);
+        p.text(subX, cy + 2, deltaTxt, 13, r.levelDelta > 0 ? TEAL : RISK);
+        subX += p.width(deltaTxt, 13);
       }
-      if (r.daysOffline !== null) {
-        sub = `  ·  há ${r.daysOffline}d offline`;
-        p.text(subX, cy + 1, sub, 11, TEXT_MUTED);
-      }
+      if (r.daysOffline !== null) p.text(subX, cy + 2, `  ·  há ${r.daysOffline}d`, 13, TEXT_MUTED);
 
       // pontos | doações | total
-      p.textRight(endPts - 6, cy - 8, String(r.points), max ? 13 : 13, max ? GOLD_BRIGHT : TEXT_SECOND, max);
-      p.textRight(endDon - 6, cy - 8, String(r.donations), 13, TEXT_SECOND);
-      p.textRight(endTot - 6, cy - 8, String(r.total), 14, r.goalHit ? TEAL : r.covered ? AMBER : TEXT_PRIMARY, true);
+      p.textRight(endPts - 6, cy - 10, String(r.points), 17, max ? GOLD_BRIGHT : TEXT_SECOND, max);
+      p.textRight(endDon - 6, cy - 10, String(r.donations), 17, TEXT_SECOND);
+      p.textRight(endTot - 6, cy - 11, String(r.total), 19, r.goalHit ? TEAL : r.covered ? AMBER : TEXT_PRIMARY, true);
 
       // barras: cima = diárias, baixo = doações
       const barColor = r.goalHit ? TEAL : r.covered ? AMBER : RISK;
-      p.bar(xBar, cy - 11, barW, 8, r.points / R.dailyWeekMax, max ? GOLD_BRIGHT : barColor);
-      p.bar(xBar, cy + 3, barW, 8, r.donations / R.donationWeekPts, barColor);
+      p.bar(xBar, cy - 14, barW, 10, r.points / R.dailyWeekMax, max ? GOLD_BRIGHT : barColor);
+      p.bar(xBar, cy + 3, barW, 10, r.donations / R.donationWeekPts, barColor);
 
       // meta da semana
       const metaTxt = `${r.pct}%`;
-      p.text(xMeta, cy - 8, metaTxt, 13, r.goalHit ? TEAL : r.covered ? AMBER : TEXT_MUTED, true);
-      const chipX = xMeta + p.width(metaTxt, 13, true) + 8;
-      if (r.goalHit) p.text(chipX, cy - 8, "OK", 12, TEAL, true);
-      else if (r.covered) p.text(chipX, cy - 8, "banco cobre", 11, AMBER, true);
+      p.text(xMeta, cy - 10, metaTxt, 16, r.goalHit ? TEAL : r.covered ? AMBER : TEXT_MUTED, true);
+      const chipX = xMeta + p.width(metaTxt, 16, true) + 8;
+      if (r.goalHit) p.text(chipX, cy - 9, "OK", 14, TEAL, true);
+      else if (r.covered) p.text(chipX, cy - 8, "banco cobre", 12, AMBER, true);
 
-      // banco do mês
-      p.textRight(endBank, cy - 9, signed(r.bank), 15, bankColor(r.bank), true);
-
-      // progresso do mês
-      const monthTxt = `${r.monthTotal}/${R.monthGoal}`;
+      // banco e mês
+      p.textRight(endBank, cy - 11, signed(r.bank), 20, bankColor(r.bank), true);
       const monthDone = r.monthTotal >= R.monthGoal;
-      p.text(xMonth, cy - 12, monthTxt, 12, monthDone ? TEAL : TEXT_PRIMARY, true);
-      p.bar(xMonth, cy + 4, monthBarW, 7, r.monthTotal / R.monthGoal, monthDone ? TEAL : BLUE);
+      p.textRight(endMonth, cy - 10, `${r.monthTotal}/${R.monthGoal}`, 17, monthDone ? TEAL : TEXT_PRIMARY, true);
 
       y += rowH;
     }
@@ -464,16 +414,8 @@ export function drawBoard(ctx: Ctx, board: Board, emblem: CanvasImageSource | nu
 
   // ---- rodapé ----
   const bankWeeks = board.bank?.closedWeeks.length ?? 0;
-  p.text(
-    margin,
-    y + 10,
-    `Banco = soma de (total da semana - ${R.goal}) das semanas fechadas do mês; semanas fechadas em ${board.bank?.monthLabel ?? "este mês"}: ${bankWeeks}. Zera todo mês.`,
-    11,
-    TEXT_MUTED,
-  );
-  p.text(margin, y + 28, `Barras: diárias na escala de ${R.dailyWeekMax} pontos, doações na de ${R.donationWeekPts} pontos (máx. semanal). Meta ${R.goal}: vermelhas até bater, verdes depois.`, 11, TEXT_MUTED);
-  const maxNote = contentW;
+  p.text(margin, y + 8, `Banco = soma de (semana - ${R.goal}) das semanas fechadas do mês (${bankWeeks}). Zera todo mês.`, 13, TEXT_MUTED);
   footerNotes(board).forEach((note, i) => {
-    p.text(margin, y + 46 + i * noteH, p.fit(note.text, 11, maxNote), 11, note.color);
+    p.text(margin, y + 32 + i * noteH, p.fit(note.text, 13, contentW), 13, note.color);
   });
 }
