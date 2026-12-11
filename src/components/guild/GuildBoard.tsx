@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Clipboard, Download, FolderInput, Undo2, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
+import { GuildBankPanel } from "@/components/guild/GuildBankPanel";
 import { computeBoard, parseExportedAt } from "@/lib/guild/board";
 import { parseGuildExport } from "@/lib/guild/parse";
 import { BOARD_WIDTH, boardHeight, drawBoard } from "@/lib/guild/render";
@@ -21,6 +22,8 @@ type Props = {
   previous: GuildExport | null;
   currentFile: string | null;
   files: GuildFileInfo[];
+  /** Todas as exportações da pasta (das quais sai o banco de pontos do mês). */
+  history: GuildExport[];
   /** Só quem está logado na Administração pode gravar na pasta. */
   canSave: boolean;
 };
@@ -38,7 +41,7 @@ function fileSlug(guild: string): string {
   return guild.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "guilda";
 }
 
-export function GuildBoard({ current, previous, currentFile, files, canSave }: Props) {
+export function GuildBoard({ current, previous, currentFile, files, history, canSave }: Props) {
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [emblem, setEmblem] = useState<HTMLImageElement | null>(null);
@@ -47,7 +50,7 @@ export function GuildBoard({ current, previous, currentFile, files, canSave }: P
   const [saving, setSaving] = useState(false);
 
   const active = local?.data ?? current;
-  const board = useMemo(() => (active ? computeBoard(active, local ? null : previous) : null), [active, previous, local]);
+  const board = useMemo(() => (active ? computeBoard(active, local ? null : previous, history) : null), [active, previous, local, history]);
 
   useEffect(() => {
     const img = new Image();
@@ -224,6 +227,7 @@ export function GuildBoard({ current, previous, currentFile, files, canSave }: P
               className="block h-auto w-full"
             />
           </div>
+          <GuildBankPanel board={board} />
         </>
       ) : (
         <Card className="px-6 py-12 text-center">

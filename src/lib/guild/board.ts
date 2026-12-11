@@ -1,18 +1,8 @@
 import type { GuildExport } from "./types";
+import { computeBank, donationPointsOf, type BankInfo } from "./bank";
+import { GUILD_RULES } from "./rules";
 
-/** Regras confirmadas com o dono da guilda. Mude aqui, e só aqui. */
-export const GUILD_RULES = {
-  /** Meta semanal, em pontos (diárias + doações). */
-  goal: 60,
-  /** Máximo semanal de pontos de diárias: 42 x 4. Escala da barra e limite do destaque dourado. */
-  dailyWeekMax: 168,
-  /** Escala da barra de doações, em pontos (13.300 de saldo / 300). */
-  donationWeekPts: 44,
-  /** Cada 300 de doação (saldo) vale 1 ponto. */
-  balancePerPoint: 300,
-  /** Abaixo disso (% da meta) o membro aparece "em risco". */
-  riskThreshold: 50,
-} as const;
+export { GUILD_RULES };
 
 const RANK_LABELS: Record<string, string> = {
   "the leader": "Líder",
@@ -33,6 +23,12 @@ export type BoardRow = {
   /** Pontos de doação = floor(contribution / 300). */
   donations: number;
   total: number;
+  /** Banco do mês: soma de (total - meta) das semanas FECHADAS do mês. Pode ser negativo. */
+  bank: number;
+  /** Pontos do mês: semanas fechadas + semana em curso. */
+  monthTotal: number;
+  /** Semana abaixo da meta, mas o banco cobre o que falta (banco + total >= meta). */
+  covered: boolean;
   pct: number;
   daysOffline: number | null;
   atRisk: boolean;
@@ -45,6 +41,8 @@ export type BoardSection = { tier: string; members: BoardRow[] };
 
 export type Board = {
   guildName: string;
+  /** Nome como veio no JSON (maiúsculas e minúsculas originais). */
+  guildLabel: string;
   exportedAt: string;
   rows: BoardRow[];
   sections: BoardSection[];
@@ -53,7 +51,11 @@ export type Board = {
   topDonations: BoardRow;
   /** Maior total de pontos entre os membros (líder e vice-líderes ficam de fora). */
   topTotal: BoardRow;
-  totals: { points: number; donations: number; guild: number; avgPct: number; risk: number };
+  totals: { points: number; donations: number; guild: number; avgPct: number; risk: number; bank: number };
+  /** Maior banco entre os membros (null quando ninguém tem banco positivo). */
+  topBank: BoardRow | null;
+  /** Dados do banco do mês (null quando a data da exportação é inválida). */
+  bank: BankInfo | null;
   joined: string[];
   departed: string[];
   hasPrevious: boolean;
@@ -67,7 +69,7 @@ function maxBy<T>(items: T[], key: (item: T) => number): T {
 }
 
 export function donationPoints(contribution: number): number {
-  return Math.floor(contribution / GUILD_RULES.balancePerPoint);
+  return donationPointsOf(contribution);
 }
 
 /** "DD/MM/AAAA HH:MM:SS" -> Date (hora local). */
@@ -88,12 +90,17 @@ export function parseExportedAt(text: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-export function computeBoard(current: GuildExport, previous: GuildExport | null = null): Board {
+/**
+ * `previous` é a exportação logo anterior (variação de nível e quem entrou/saiu).
+ * `history` são todas as exportações conhecidas: delas sai o banco de pontos do mês.
+ */
+export function computeBoard(current: GuildExport, previous: GuildExport | null = null, history: GuildExport[] = []): Board {
   const { goal, dailyWeekMax, riskThreshold } = GUILD_RULES;
   // Dias offline são contados a partir do momento da exportação (e não de "agora"),
   // para que uma exportação antiga continue mostrando os mesmos números.
   const reference = parseExportedAt(current.exportedAt) ?? new Date();
 
+  const bankInfo = computeBank(current, history);
   const prevByName = new Map((previous?.members ?? []).map((m) => [m.name, m]));
   const currentNames = new Set(current.members.map((m) => m.name));
 
@@ -101,6 +108,11 @@ export function computeBoard(current: GuildExport, previous: GuildExport | null 
     const rank = RANK_LABELS[m.rank.toLowerCase()] ?? m.rank;
     const donations = donationPoints(m.contribution);
     const total = m.points + donations;
+    const memberBank = bankInfo?.byMember.get(m.name);
+    const bank = memberBank?.bank ?? 0;
+    const monthTotal = (memberBank?.closedTotal ?? 0) + total;
+    // Semana abaixo da meta, mas o banco cobre o que falta: não é problema.
+    const covered = total < goal && bank + total >= goal;
     const pct = Math.min(100, Math.round((total / goal) * 100));
 
     let daysOffline: number | null = null;
@@ -119,9 +131,12 @@ export function computeBoard(current: GuildExport, previous: GuildExport | null 
       contribution: m.contribution,
       donations,
       total,
+      bank,
+      monthTotal,
+      covered,
       pct,
       daysOffline,
-      atRisk: pct < riskThreshold,
+      atRisk: pct < riskThreshold && bank + total < goal,
       goalHit: pct >= 100,
       maxPoints: m.points >= dailyWeekMax,
       levelDelta: prev ? m.level - prev.level : null,
@@ -142,8 +157,11 @@ export function computeBoard(current: GuildExport, previous: GuildExport | null 
   const pointsSum = rows.reduce((s, r) => s + r.points, 0);
   const donationsSum = rows.reduce((s, r) => s + r.donations, 0);
 
+  const topBankRow = maxBy(rows, (r) => r.bank);
+
   return {
     guildName: current.guild.toUpperCase(),
+    guildLabel: current.guild,
     exportedAt: current.exportedAt,
     rows,
     sections,
@@ -157,7 +175,10 @@ export function computeBoard(current: GuildExport, previous: GuildExport | null 
       guild: pointsSum + donationsSum,
       avgPct: Math.round(rows.reduce((s, r) => s + r.pct, 0) / rows.length),
       risk: rows.filter((r) => r.atRisk).length,
+      bank: rows.reduce((sum, r) => sum + r.bank, 0),
     },
+    topBank: topBankRow.bank > 0 ? topBankRow : null,
+    bank: bankInfo,
     joined: previous ? current.members.filter((m) => !prevByName.has(m.name)).map((m) => m.name) : [],
     departed: previous ? (previous.members.map((m) => m.name).filter((n) => !currentNames.has(n))) : [],
     hasPrevious: previous !== null,
