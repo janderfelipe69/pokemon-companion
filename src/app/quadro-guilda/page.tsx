@@ -37,7 +37,7 @@ export default async function GuildPage({ searchParams }: PageProps) {
       <PageHeader
         title="Guilda"
         description="Progresso semanal e banco de pontos do mês da guilda, montados a partir dos JSONs exportados do jogo."
-        badge={<Badge tone="teal">{exports.length} {exports.length === 1 ? "exportação" : "exportações"} na pasta</Badge>}
+        badge={<Badge tone="teal">{exports.length} {exports.length === 1 ? "exportação salva" : "exportações salvas"}</Badge>}
       />
 
       {skipped.length > 0 && (
@@ -57,7 +57,7 @@ export default async function GuildPage({ searchParams }: PageProps) {
         current={current?.data ?? null}
         previous={previous}
         currentFile={current?.file ?? null}
-        files={exports.map(({ file, guild, exportedAt }) => ({ file, guild, exportedAt }))}
+        files={exports.map(({ file, guild, exportedAt, source }) => ({ file, guild, exportedAt, source }))}
         history={exports.map((e) => e.data)}
         canSave={canSave}
       />

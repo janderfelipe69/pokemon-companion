@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Clipboard, Download, FolderInput, Undo2, Upload } from "lucide-react";
+import { Check, Clipboard, Download, FolderInput, Trash2, Undo2, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { GuildBankPanel } from "@/components/guild/GuildBankPanel";
@@ -48,6 +48,7 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
   const [local, setLocal] = useState<{ data: GuildExport; name: string } | null>(null);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const currentSource = files.find((f) => f.file === currentFile)?.source ?? "pasta";
 
   const active = local?.data ?? current;
   const board = useMemo(() => (active ? computeBoard(active, local ? null : previous, history) : null), [active, previous, local, history]);
@@ -133,13 +134,43 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(local.data),
       });
-      const result = (await response.json()) as { ok?: boolean; file?: string; error?: string };
+      const result = (await response.json()) as { ok?: boolean; file?: string; storage?: "pasta" | "banco"; error?: string };
       if (!response.ok || !result.file) {
         setMessage({ tone: "error", text: result.error ?? "Não foi possível salvar." });
         return;
       }
+      setMessage({
+        tone: "ok",
+        text: result.storage === "banco" ? "Salvo no banco de dados. Já entra no cálculo do banco de pontos." : "Salvo na pasta data/guild (para valer no site publicado, envie o arquivo pelo git).",
+      });
       setLocal(null);
       router.push(`/quadro-guilda?arquivo=${encodeURIComponent(result.file)}`);
+      router.refresh();
+    } catch {
+      setMessage({ tone: "error", text: "Falha de conexão. Tente de novo." });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (!active || local || currentSource !== "banco") return;
+    if (!window.confirm(`Apagar do banco de dados a exportação de ${formatDate(active.exportedAt)}? Isso muda o banco de pontos.`)) return;
+    setSaving(true);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/admin/guild", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ guild: active.guild, exportedAt: active.exportedAt }),
+      });
+      const result = (await response.json()) as { ok?: boolean; error?: string };
+      if (!response.ok) {
+        setMessage({ tone: "error", text: result.error ?? "Não foi possível apagar." });
+        return;
+      }
+      setMessage({ tone: "ok", text: "Exportação apagada do banco de dados." });
+      router.push("/quadro-guilda");
       router.refresh();
     } catch {
       setMessage({ tone: "error", text: "Falha de conexão. Tente de novo." });
@@ -154,7 +185,7 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
         {files.length > 0 && (
           <div className="min-w-0 grow basis-64">
             <label htmlFor="guild-file" className="mb-1.5 block text-xs text-muted">
-              Exportação da pasta
+              Exportações salvas
             </label>
             <select
               id="guild-file"
@@ -169,7 +200,7 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
               {local && <option value="">Arquivo enviado: {local.name}</option>}
               {files.map((f) => (
                 <option key={f.file} value={f.file}>
-                  {formatDate(f.exportedAt)} · {f.file}
+                  {formatDate(f.exportedAt)} · {f.source === "banco" ? "banco de dados" : f.file}
                 </option>
               ))}
             </select>
@@ -187,6 +218,11 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
             <Upload className="size-4" aria-hidden /> Enviar JSON
             <input type="file" accept="application/json,.json" onChange={handleUpload} className="sr-only" />
           </label>
+          {!local && canSave && currentSource === "banco" && (
+            <button type="button" onClick={handleDelete} disabled={saving} className={buttonClass}>
+              <Trash2 className="size-4" aria-hidden /> Apagar do banco
+            </button>
+          )}
           {local && (
             <>
               <button type="button" onClick={() => { setLocal(null); setMessage(null); }} className={buttonClass}>
@@ -194,7 +230,7 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
               </button>
               {canSave && (
                 <button type="button" onClick={handleSave} disabled={saving} className={buttonClass}>
-                  <FolderInput className="size-4" aria-hidden /> {saving ? "Salvando…" : "Salvar na pasta"}
+                  <FolderInput className="size-4" aria-hidden /> {saving ? "Salvando…" : "Salvar"}
                 </button>
               )}
             </>
@@ -214,10 +250,10 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
       {active && board ? (
         <>
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
-            <Badge tone={local ? "gold" : "teal"}>{local ? "Arquivo enviado (não salvo)" : "Pasta data/guild"}</Badge>
+            <Badge tone={local ? "gold" : "teal"}>{local ? "Arquivo enviado (não salvo)" : currentSource === "banco" ? "Salva no banco de dados" : "Pasta data/guild"}</Badge>
             <span>Exportado em {formatDate(active.exportedAt)}</span>
             {!local && !previous && files.length > 0 && <span>· sem exportação anterior para comparar níveis</span>}
-            {local && <span>· a variação de nível só aparece com arquivos da pasta</span>}
+            {local && <span>· mostra o quadro nesta data, somando só as exportações salvas até ela. Clique em Salvar para entrar no banco de pontos.</span>}
           </div>
           <div className="overflow-hidden rounded-xl border border-line">
             <canvas

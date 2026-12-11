@@ -33,3 +33,17 @@ O quadro calcula o banco **a partir dos JSONs desta pasta**, sem tabela nova no 
 - "Em risco" = abaixo de 50% da meta **e** sem banco para cobrir o que falta.
 
 Regras e metas: `src/lib/guild/rules.ts`. Cálculo do banco: `src/lib/guild/bank.ts`.
+
+## Salvando exportações pelo painel
+
+O botão **Salvar** (depois de "Enviar JSON") guarda a exportação assim:
+
+1. Tenta gravar em `data/guild` (funciona rodando no seu computador).
+2. Se o disco não deixar (Vercel é somente leitura), guarda no **banco de dados** (tabela `guild_exports`,
+   migration `supabase/migrations/0026_guild_exports.sql`).
+
+O quadro e o banco de pontos usam **as duas fontes juntas** (pasta + banco). Se a mesma exportação existir
+nas duas, vale a da pasta. Exportações salvas no banco podem ser apagadas pelo botão "Apagar do banco".
+
+Um arquivo enviado e **ainda não salvo** mostra o quadro como estava naquela data, somando só as
+exportações salvas até ela. Para uma semana passada entrar no banco de pontos, salve o arquivo.

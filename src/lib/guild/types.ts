@@ -18,8 +18,10 @@ export type GuildExport = {
 };
 
 export type GuildFileInfo = {
-  /** Nome do arquivo dentro de data/guild. */
+  /** Nome do arquivo dentro de data/guild (ou o nome equivalente, se a exportação está salva no banco). */
   file: string;
+  /** De onde veio: da pasta data/guild ou do banco de dados (salva pelo painel). */
+  source: "pasta" | "banco";
   guild: string;
   exportedAt: string;
 };
