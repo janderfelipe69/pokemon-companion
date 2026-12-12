@@ -4,7 +4,7 @@ import { useEffect, useState, type Dispatch } from "react";
 import { Cherry, Copy, Eraser, Plus, Shield, TriangleAlert, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import type { DexOption, Indexed } from "@/lib/damageTest/search";
-import { analyze, BRUTE_BERRY_PCT, DEBUFF_OPTIONS, highestHazard, MODES, type DebuffPct } from "@/lib/damageTest/solver";
+import { analyze, BRUTE_BERRY_PCT, DEBUFF_OPTIONS, type DebuffPct } from "@/lib/damageTest/solver";
 import { MAX_SLOTS, parseDmg, smallStatus, toMons, type Action, type DamageState, type Slot } from "@/lib/damageTest/state";
 import { AttackRune } from "./AttackRune";
 import { PokemonCombobox } from "./PokemonCombobox";
@@ -43,16 +43,7 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
     const full = analyze(toMons(team.slots, nameOf), team.rune);
     const status = smallStatus(team.slots, nameOf);
     const small: SmallResult = status.kind === "ok" ? { kind: "ok", analysis: analyze(toMons(team.slots, nameOf, "small"), team.rune), usingFull: status.usingFull } : status;
-    const compare =
-      state.teams.length > 1
-        ? state.teams.map((t, i) => ({
-            name: t.name,
-            current: i === state.cur,
-            full: MODES.map((m) => highestHazard(toMons(t.slots, nameOf), m, t.rune)),
-            small: smallStatus(t.slots, nameOf).kind === "ok" ? MODES.map((m) => highestHazard(toMons(t.slots, nameOf, "small"), m, t.rune)) : null,
-          }))
-        : null;
-    setResult({ full, small, compare, sig: signature, cur: state.cur });
+    setResult({ full, small, sig: signature, cur: state.cur });
   };
 
   return (
@@ -96,7 +87,7 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
             {confirmDelete ? "Confirmar exclusão" : "Excluir"}
           </button>
         </div>
-        <p className="mt-3 text-sm text-muted">Guarde várias variações de time e troque entre elas. Com mais de um time, o app compara todos no final.</p>
+        <p className="mt-3 text-sm text-muted">Guarde várias variações de time e troque entre elas.</p>
       </Card>
 
       <AttackRune teamName={team.name} rune={team.rune} dispatch={dispatch} />

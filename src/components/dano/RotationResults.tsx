@@ -5,17 +5,14 @@ import { Cherry, CircleCheck, CircleX, ChevronDown, Lightbulb, Minus, Shield, Tr
 import { Card } from "@/components/ui/Card";
 import { fmtK, fmtNum, fmtSignedK } from "@/lib/damageTest/format";
 import { dropsFor, effectsOf, ESTIMATED_HAZARDS, HAZARDS, precisionFor, requiredDamage } from "@/lib/damageTest/hazards";
-import { BRUTE_BERRY_PCT, MODES, pokebarOrder, type Analysis, type Hint, type Mode, type ModeAnalysis, type Plan } from "@/lib/damageTest/solver";
+import { BRUTE_BERRY_PCT, pokebarOrder, type Analysis, type Hint, type Mode, type ModeAnalysis, type Plan } from "@/lib/damageTest/solver";
 import type { DexOption } from "@/lib/damageTest/search";
 import { PokemonThumb } from "./PokemonThumb";
 import { badText, okText, td, th } from "./ui";
 
-export type CompareCell = { kind: "count" | "lure" } | { kind: "ok"; hazard: number | null };
-/** `small` é null quando esse time não tem nenhum dano de small combo preenchido. */
-export type CompareRow = { name: string; current: boolean; full: CompareCell[]; small: CompareCell[] | null };
 /** O small combo precisa do dano small de pelo menos um Pokémon; quem não tem usa o dano do full (`usingFull`). */
 export type SmallResult = { kind: "ok"; analysis: Analysis; usingFull: string[] } | { kind: "empty" };
-export type RotationResult = { full: Analysis; small: SmallResult; compare: CompareRow[] | null };
+export type RotationResult = { full: Analysis; small: SmallResult };
 
 type Lookup = (id: string | null) => DexOption | null;
 type ComboId = "full" | "small";
@@ -327,83 +324,10 @@ function AllHazards({ modes, highlight }: { modes: ModeAnalysis[]; highlight: nu
   );
 }
 
-function CompareTable({ rows }: { rows: CompareRow[] }) {
-  const withSmall = rows.some((r) => r.small !== null);
-  const text = (c: CompareCell): { label: string; className: string } => {
-    if (!("hazard" in c)) return { label: c.kind === "count" ? "precisa de 6 pokémons" : "—", className: "text-muted" };
-    return c.hazard === null ? { label: "nenhum", className: badText } : { label: `hazard ${c.hazard}`, className: okText };
-  };
-  const cell = (c: CompareCell | undefined, key: string) => {
-    if (!c) {
-      return (
-        <td key={key} className={`${td} text-center text-muted`} title="Sem o dano do small combo de todos os pokémons desse time">
-          —
-        </td>
-      );
-    }
-    const t = text(c);
-    return (
-      <td key={key} className={`${td} text-center font-medium tabular-nums ${t.className}`}>
-        {t.label}
-      </td>
-    );
-  };
-  return (
-    <Card>
-      <h3 className="font-semibold">Comparar times</h3>
-      <p className="mt-1 text-sm text-muted">Maior hazard que cada time fecha em cada modo.</p>
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[28rem] text-sm">
-          <thead>
-            <tr className="text-left">
-              <th className={th} rowSpan={2}>
-                Time
-              </th>
-              <th className={`${th} border-b border-line text-center`} colSpan={MODES.length}>
-                Full combo
-              </th>
-              {withSmall && (
-                <th className={`${th} border-b border-l border-line text-center`} colSpan={MODES.length}>
-                  Small combo
-                </th>
-              )}
-            </tr>
-            <tr className="text-left">
-              {MODES.map((m) => (
-                <th key={`f-${m.id}`} className={`${th} text-center`}>
-                  {m.label}
-                </th>
-              ))}
-              {withSmall &&
-                MODES.map((m, i) => (
-                  <th key={`s-${m.id}`} className={`${th} text-center ${i === 0 ? "border-l border-line" : ""}`}>
-                    {m.label}
-                  </th>
-                ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={i} className="border-t border-line">
-                <td className={td}>
-                  {r.name || "Sem nome"}
-                  {r.current && <span className="text-muted"> (atual)</span>}
-                </td>
-                {r.full.map((c, j) => cell(c, `f-${j}`))}
-                {withSmall && MODES.map((_, j) => cell(r.small?.[j], `s-${j}`))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Card>
-  );
-}
-
 // ---------- tela de resultados ----------
 
 export function RotationResults({ result, lookup, initialCombo = "full", initialMode = "3x3" }: { result: RotationResult; lookup: Lookup; initialCombo?: ComboId; initialMode?: Mode["id"] }) {
-  const { full, small, compare } = result;
+  const { full, small } = result;
   const [combo, setCombo] = useState<ComboId>(initialCombo);
   const [modeId, setModeId] = useState<Mode["id"]>(initialMode);
 
@@ -466,7 +390,6 @@ export function RotationResults({ result, lookup, initialCombo = "full", initial
         )
       )}
 
-      {compare && <CompareTable rows={compare} />}
     </div>
   );
 }
