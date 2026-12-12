@@ -11,10 +11,10 @@ import { PokemonThumb } from "./PokemonThumb";
 import { badText, okText, td, th } from "./ui";
 
 export type CompareCell = { kind: "count" | "lure" } | { kind: "ok"; hazard: number | null };
-/** `small` é null quando esse time não tem o dano do small combo de todos os Pokémon. */
+/** `small` é null quando esse time não tem nenhum dano de small combo preenchido. */
 export type CompareRow = { name: string; current: boolean; full: CompareCell[]; small: CompareCell[] | null };
-/** O small combo só entra na conta quando todos os Pokémon têm o dano dele. */
-export type SmallResult = { kind: "ok"; analysis: Analysis } | { kind: "empty" } | { kind: "missing"; names: string[] };
+/** O small combo precisa do dano small de pelo menos um Pokémon; quem não tem usa o dano do full (`usingFull`). */
+export type SmallResult = { kind: "ok"; analysis: Analysis; usingFull: string[] } | { kind: "empty" };
 export type RotationResult = { full: Analysis; small: SmallResult; compare: CompareRow[] | null };
 
 type Lookup = (id: string | null) => DexOption | null;
@@ -146,12 +146,15 @@ function ComboTile({ combo, analysis, small, selected, onSelect }: { combo: (typ
             </li>
           );
         })}
+        {small?.kind === "ok" && small.usingFull.length > 0 && (
+          <li className="pt-1 text-xs text-muted">
+            {small.usingFull.length} {small.usingFull.length === 1 ? "pokémon sem small usa" : "pokémons sem small usam"} o dano do full
+          </li>
+        )}
       </ul>
     );
   } else if (analysis?.countError) {
     body = <p className="mt-3 text-sm text-muted">Time incompleto.</p>;
-  } else if (small?.kind === "missing") {
-    body = <p className="mt-3 text-sm text-muted">Falta o dano de {small.names.length === 1 ? "1 pokémon" : `${small.names.length} pokémons`}.</p>;
   } else {
     body = <p className="mt-3 text-sm text-muted">Preencha o dano do small combo.</p>;
   }
@@ -422,16 +425,8 @@ export function RotationResults({ result, lookup, initialCombo = "full", initial
         <Card className="flex items-start gap-3 border-gold/40 bg-gold/5">
           <TriangleAlert className="mt-0.5 size-5 shrink-0 text-gold" aria-hidden />
           <p className="text-sm">
-            {small.kind === "missing" ? (
-              <>
-                Para montar o time do <b>Small combo</b>, falta o dano dele de: <b>{small.names.join(", ")}</b>. Preencha na coluna <b>Small combo (k)</b> e clique em <b>Montar rotação</b>.
-              </>
-            ) : (
-              <>
-                Preencha o dano do <b>Small combo</b> (sem a skill mais longa) de cada pokémon, na coluna <b>Small combo (k)</b>, e clique em <b>Montar rotação</b>. O time do small
-                combo aparece aqui.
-              </>
-            )}
+            Preencha o dano do <b>Small combo</b> (sem a skill mais longa) de pelo menos um pokémon, na coluna <b>Small combo (k)</b>, e clique em <b>Montar rotação</b>. Quem ficar sem
+            small usa o dano do full. O time do small combo aparece aqui.
           </p>
         </Card>
       ) : analysis.countError ? (
@@ -460,6 +455,11 @@ export function RotationResults({ result, lookup, initialCombo = "full", initial
                 );
               })}
             </div>
+            {combo === "small" && small.kind === "ok" && small.usingFull.length > 0 && (
+              <p className="rounded-lg border border-line bg-raised px-4 py-2.5 text-sm text-muted">
+                Sem small combo preenchido, entraram com o dano do <b className="text-fg">full</b>: <b className="text-fg">{small.usingFull.join(", ")}</b>.
+              </p>
+            )}
             <ModeDetail m={mode} comboLabel={comboMeta.label} lookup={lookup} />
             <AllHazards modes={analysis.modes} highlight={mode.best} />
           </>

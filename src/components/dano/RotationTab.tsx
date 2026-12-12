@@ -42,7 +42,7 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
     // O time é montado duas vezes: com o dano do full combo e (se todos tiverem) com o do small combo.
     const full = analyze(toMons(team.slots, nameOf), team.rune);
     const status = smallStatus(team.slots, nameOf);
-    const small: SmallResult = status.kind === "ok" ? { kind: "ok", analysis: analyze(toMons(team.slots, nameOf, "small"), team.rune) } : status;
+    const small: SmallResult = status.kind === "ok" ? { kind: "ok", analysis: analyze(toMons(team.slots, nameOf, "small"), team.rune), usingFull: status.usingFull } : status;
     const compare =
       state.teams.length > 1
         ? state.teams.map((t, i) => ({
@@ -145,7 +145,7 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
                 min={0}
                 step="any"
                 aria-label={`Dano do small combo de ${nameOf(s) || `Pokémon ${i + 1}`} (em k)`}
-                title="Dano sem a skill mais longa (small combo)"
+                title="Dano sem a skill mais longa (small combo). Vazio = usa o dano do full"
                 placeholder="Small (k)"
                 className={`${inputClass} w-28 ${parseDmg(s.small) > 0 && parseDmg(s.dmg) > 0 && parseDmg(s.small) > parseDmg(s.dmg) ? "border-red-400/70" : ""}`}
                 value={s.small}
@@ -207,7 +207,7 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
           <p>
             <b className="text-fg">Full combo e Small combo:</b> o <b className="text-fg">full</b> é o dano do pokémon com todas as skills. O <b className="text-fg">small</b> é o dano{" "}
             <b className="text-fg">sem a skill mais longa</b>, para uma hunt mais rápida. Preencha os dois e clique em <b className="text-fg">Montar rotação</b>: o app monta o time duas vezes,
-            uma com cada dano, e você escolhe qual ver. O small é opcional (se não preencher, só o full é montado). Lure, berry, debuff e runa valem para os dois.
+            uma com cada dano, e você escolhe qual ver. O small é opcional e não precisa ser de todos: o pokémon que ficar sem small entra no time do small com o dano do full (nem todo pokémon perde skill). Lure, berry, debuff e runa valem para os dois.
           </p>
           <p>
             <b className="text-fg">Lure:</b> marque nos pokémons que fazem o lure (offtank). No 3x3 cada time precisa de pelo menos 1 lure (pode ter mais). No 2x2x2

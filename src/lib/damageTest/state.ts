@@ -144,28 +144,32 @@ export function commitLogs(state: DamageState, at: number): DamageState {
 /** Qual dano usar na conta: o do full combo ou o do small combo (sem a skill mais longa). */
 export type Combo = "full" | "small";
 
-/** Slots que já têm Pokémon e dano do combo escolhido: prontos para o cálculo. */
+/**
+ * Slots que já têm Pokémon e dano full: prontos para o cálculo.
+ * No small combo, quem não tem o dano small preenchido entra com o dano do full (nem todo Pokémon perde skill).
+ */
 export function toMons(slots: readonly Slot[], nameOf: (s: Slot) => string, combo: Combo = "full"): Mon[] {
   return slots.flatMap((s) => {
     const name = nameOf(s).trim();
-    const dmg = parseDmg(combo === "small" ? s.small : s.dmg);
-    return name && dmg > 0 ? [{ id: s.id, name, dmg, lure: s.lure, berry: s.berry, debuff: s.debuff }] : [];
+    const full = parseDmg(s.dmg);
+    if (!name || full <= 0) return [];
+    const small = parseDmg(s.small);
+    const dmg = combo === "small" && small > 0 ? small : full;
+    return [{ id: s.id, name, dmg, lure: s.lure, berry: s.berry, debuff: s.debuff }];
   });
 }
 
 /**
- * Dá para montar o time do small combo? Precisa do dano small de todos os Pokémon que têm dano full.
- * `empty`: ninguém tem small; `missing`: só alguns têm (devolve quem falta).
+ * Dá para montar o time do small combo? Basta alguém ter o dano small: os outros entram com o dano do full
+ * (`usingFull` lista quem ficou assim). Se ninguém tem small, o resultado seria igual ao do full: `empty`.
  */
-export type SmallStatus = { kind: "ok" } | { kind: "empty" } | { kind: "missing"; names: string[] };
+export type SmallStatus = { kind: "ok"; usingFull: string[] } | { kind: "empty" };
 
 export function smallStatus(slots: readonly Slot[], nameOf: (s: Slot) => string): SmallStatus {
   const filled = slots.filter((s) => nameOf(s).trim() && parseDmg(s.dmg) > 0);
-  const lacking = filled.filter((s) => parseDmg(s.small) <= 0);
-  if (filled.length > 0 && lacking.length === filled.length) return { kind: "empty" };
-  if (lacking.length > 0) return { kind: "missing", names: lacking.map((s) => nameOf(s).trim()) };
-  // Um small sem o full não entra na conta: sem full, o Pokémon nem conta no time.
-  return filled.length > 0 ? { kind: "ok" } : { kind: "empty" };
+  const usingFull = filled.filter((s) => parseDmg(s.small) <= 0).map((s) => nameOf(s).trim());
+  if (filled.length === 0 || usingFull.length === filled.length) return { kind: "empty" };
+  return { kind: "ok", usingFull };
 }
 
 export type Evolution = { name: string; first: number; last: number; gain: number; updates: number };
