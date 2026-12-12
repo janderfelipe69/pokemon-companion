@@ -10,8 +10,10 @@ export type Slot = {
   id: string | null;
   /** Nome na Pokédex quando foi escolhido (usado se o Pokémon sair da Pokédex). */
   name: string;
-  /** Dano em k, como digitado. */
+  /** Dano do full combo (todas as skills) em k, como digitado. */
   dmg: string;
+  /** Dano do small combo (sem a skill mais longa, para hunt mais rápida) em k, como digitado. Vazio = não informado. */
+  small: string;
   lure: boolean;
   /** Usa Brute Berry (+5% de dano só neste Pokémon). */
   berry: boolean;
@@ -28,7 +30,7 @@ export type DamageLog = { team: string; id: string | null; name: string; old: nu
 
 export type DamageState = { teams: DamageTeam[]; cur: number; logs: DamageLog[] };
 
-export const blankSlot = (): Slot => ({ id: null, name: "", dmg: "", lure: false, berry: false, debuff: 0, prev: 0 });
+export const blankSlot = (): Slot => ({ id: null, name: "", dmg: "", small: "", lure: false, berry: false, debuff: 0, prev: 0 });
 export const blankSlots = (): Slot[] => Array.from({ length: MAX_SLOTS }, blankSlot);
 
 export const initialState = (): DamageState => ({ teams: [{ name: "Time 1", slots: blankSlots(), rune: 0 }], cur: 0, logs: [] });
@@ -37,6 +39,7 @@ export type Action =
   | { type: "hydrate"; state: DamageState }
   | { type: "pick"; slot: number; id: string; name: string }
   | { type: "dmg"; slot: number; value: string }
+  | { type: "small"; slot: number; value: string }
   | { type: "lure"; slot: number; value: boolean }
   | { type: "berry"; slot: number; value: boolean }
   | { type: "debuff"; slot: number; value: DebuffPct }
@@ -69,9 +72,11 @@ export function damageReducer(state: DamageState, action: Action): DamageState {
       return action.state;
     case "pick":
       // Trocar o Pokémon zera o dano: o dano pertence ao Pokémon, não ao espaço.
-      return withSlot(state, action.slot, (s) => (s.id === action.id ? s : { ...s, id: action.id, name: action.name, dmg: "", prev: 0 }));
+      return withSlot(state, action.slot, (s) => (s.id === action.id ? s : { ...s, id: action.id, name: action.name, dmg: "", small: "", prev: 0 }));
     case "dmg":
       return withSlot(state, action.slot, (s) => ({ ...s, dmg: action.value }));
+    case "small":
+      return withSlot(state, action.slot, (s) => ({ ...s, small: action.value }));
     case "lure":
       return withSlot(state, action.slot, (s) => ({ ...s, lure: action.value }));
     case "berry":
@@ -136,13 +141,31 @@ export function commitLogs(state: DamageState, at: number): DamageState {
   return { ...state, teams, logs: [...state.logs, ...added].slice(-MAX_LOGS) };
 }
 
-/** Slots que já têm Pokémon e dano: prontos para o cálculo. */
-export function toMons(slots: readonly Slot[], nameOf: (s: Slot) => string): Mon[] {
+/** Qual dano usar na conta: o do full combo ou o do small combo (sem a skill mais longa). */
+export type Combo = "full" | "small";
+
+/** Slots que já têm Pokémon e dano do combo escolhido: prontos para o cálculo. */
+export function toMons(slots: readonly Slot[], nameOf: (s: Slot) => string, combo: Combo = "full"): Mon[] {
   return slots.flatMap((s) => {
     const name = nameOf(s).trim();
-    const dmg = parseDmg(s.dmg);
+    const dmg = parseDmg(combo === "small" ? s.small : s.dmg);
     return name && dmg > 0 ? [{ id: s.id, name, dmg, lure: s.lure, berry: s.berry, debuff: s.debuff }] : [];
   });
+}
+
+/**
+ * Dá para montar o time do small combo? Precisa do dano small de todos os Pokémon que têm dano full.
+ * `empty`: ninguém tem small; `missing`: só alguns têm (devolve quem falta).
+ */
+export type SmallStatus = { kind: "ok" } | { kind: "empty" } | { kind: "missing"; names: string[] };
+
+export function smallStatus(slots: readonly Slot[], nameOf: (s: Slot) => string): SmallStatus {
+  const filled = slots.filter((s) => nameOf(s).trim() && parseDmg(s.dmg) > 0);
+  const lacking = filled.filter((s) => parseDmg(s.small) <= 0);
+  if (filled.length > 0 && lacking.length === filled.length) return { kind: "empty" };
+  if (lacking.length > 0) return { kind: "missing", names: lacking.map((s) => nameOf(s).trim()) };
+  // Um small sem o full não entra na conta: sem full, o Pokémon nem conta no time.
+  return filled.length > 0 ? { kind: "ok" } : { kind: "empty" };
 }
 
 export type Evolution = { name: string; first: number; last: number; gain: number; updates: number };
@@ -177,6 +200,7 @@ export function parseSaved(raw: string | null): DamageState | null {
         id: typeof s.id === "string" && s.id ? s.id : null,
         name: str(s.name),
         dmg: str(s.dmg),
+        small: str(s.small),
         lure: s.lure === true,
         berry: s.berry === true,
         debuff: s.debuff === 12.5 || s.debuff === 25 || s.debuff === 50 ? s.debuff : 0,

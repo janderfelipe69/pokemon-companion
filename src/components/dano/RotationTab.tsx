@@ -5,10 +5,10 @@ import { Cherry, Copy, Eraser, Plus, Shield, TriangleAlert, X } from "lucide-rea
 import { Card } from "@/components/ui/Card";
 import type { DexOption, Indexed } from "@/lib/damageTest/search";
 import { analyze, BRUTE_BERRY_PCT, DEBUFF_OPTIONS, highestHazard, MODES, type DebuffPct } from "@/lib/damageTest/solver";
-import { MAX_SLOTS, toMons, type Action, type DamageState, type Slot } from "@/lib/damageTest/state";
+import { MAX_SLOTS, parseDmg, smallStatus, toMons, type Action, type DamageState, type Slot } from "@/lib/damageTest/state";
 import { AttackRune } from "./AttackRune";
 import { PokemonCombobox } from "./PokemonCombobox";
-import { RotationResults, type RotationResult } from "./RotationResults";
+import { RotationResults, type RotationResult, type SmallResult } from "./RotationResults";
 import { btnGhost, btnIcon, btnPrimary, inputClass } from "./ui";
 
 type Props = {
@@ -32,23 +32,27 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
     return () => clearTimeout(t);
   }, [confirmDelete]);
 
-  const signature = JSON.stringify([state.cur, state.teams.map((t) => [t.rune, t.slots.map((s) => [s.id ?? s.name, s.dmg, s.lure, s.berry, s.debuff])])]);
+  const signature = JSON.stringify([state.cur, state.teams.map((t) => [t.rune, t.slots.map((s) => [s.id ?? s.name, s.dmg, s.small, s.lure, s.berry, s.debuff])])]);
   const shown = result && result.cur === state.cur ? result : null;
   const stale = shown !== null && shown.sig !== signature;
   const filled = team.slots.filter((s) => nameOf(s).trim()).length;
 
   const run = () => {
     dispatch({ type: "commit", at: Date.now() });
-    const analysis = analyze(toMons(team.slots, nameOf), team.rune);
+    // O time é montado duas vezes: com o dano do full combo e (se todos tiverem) com o do small combo.
+    const full = analyze(toMons(team.slots, nameOf), team.rune);
+    const status = smallStatus(team.slots, nameOf);
+    const small: SmallResult = status.kind === "ok" ? { kind: "ok", analysis: analyze(toMons(team.slots, nameOf, "small"), team.rune) } : status;
     const compare =
       state.teams.length > 1
         ? state.teams.map((t, i) => ({
             name: t.name,
             current: i === state.cur,
-            cells: MODES.map((m) => highestHazard(toMons(t.slots, nameOf), m, t.rune)),
+            full: MODES.map((m) => highestHazard(toMons(t.slots, nameOf), m, t.rune)),
+            small: smallStatus(t.slots, nameOf).kind === "ok" ? MODES.map((m) => highestHazard(toMons(t.slots, nameOf, "small"), m, t.rune)) : null,
           }))
         : null;
-    setResult({ analysis, compare, sig: signature, cur: state.cur });
+    setResult({ full, small, compare, sig: signature, cur: state.cur });
   };
 
   return (
@@ -103,7 +107,8 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
         </h2>
         <div className="mb-1 hidden items-center gap-2 px-0.5 text-xs text-muted sm:flex">
           <span className="flex-1">Pokémon (da Pokédex)</span>
-          <span className="w-28">Dano (k)</span>
+          <span className="w-28" title="Dano com todas as skills">Full combo (k)</span>
+          <span className="w-28" title="Dano sem a skill mais longa">Small combo (k)</span>
           <span className="w-16 text-center">Lure</span>
           <span className="w-16 text-center">Berry</span>
           <span className="w-36">Debuff</span>
@@ -126,13 +131,26 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
                 inputMode="decimal"
                 min={0}
                 step="any"
-                aria-label={`Dano de ${nameOf(s) || `Pokémon ${i + 1}`} (em k)`}
-                placeholder="Dano (k)"
+                aria-label={`Dano do full combo de ${nameOf(s) || `Pokémon ${i + 1}`} (em k)`}
+                placeholder="Full (k)"
                 className={`${inputClass} w-28`}
                 value={s.dmg}
                 disabled={!s.id && !s.name}
                 onChange={(e) => dispatch({ type: "dmg", slot: i, value: e.target.value })}
                 onBlur={() => dispatch({ type: "commit", at: Date.now() })}
+              />
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="any"
+                aria-label={`Dano do small combo de ${nameOf(s) || `Pokémon ${i + 1}`} (em k)`}
+                title="Dano sem a skill mais longa (small combo)"
+                placeholder="Small (k)"
+                className={`${inputClass} w-28 ${parseDmg(s.small) > 0 && parseDmg(s.dmg) > 0 && parseDmg(s.small) > parseDmg(s.dmg) ? "border-red-400/70" : ""}`}
+                value={s.small}
+                disabled={!s.id && !s.name}
+                onChange={(e) => dispatch({ type: "small", slot: i, value: e.target.value })}
               />
               <label className="flex w-16 cursor-pointer items-center justify-center gap-1.5 text-sm text-muted" title="Pokémon que faz o lure (offtank)">
                 <input
@@ -187,6 +205,11 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
         </div>
         <div className="mt-4 space-y-2 text-sm text-muted">
           <p>
+            <b className="text-fg">Full combo e Small combo:</b> o <b className="text-fg">full</b> é o dano do pokémon com todas as skills. O <b className="text-fg">small</b> é o dano{" "}
+            <b className="text-fg">sem a skill mais longa</b>, para uma hunt mais rápida. Preencha os dois e clique em <b className="text-fg">Montar rotação</b>: o app monta o time duas vezes,
+            uma com cada dano, e você escolhe qual ver. O small é opcional (se não preencher, só o full é montado). Lure, berry, debuff e runa valem para os dois.
+          </p>
+          <p>
             <b className="text-fg">Lure:</b> marque nos pokémons que fazem o lure (offtank). No 3x3 cada time precisa de pelo menos 1 lure (pode ter mais). No 2x2x2
             cada dupla tem 1 lure + 1 normal. Se marcar mais lures do que times (mais de 3 no 2x2x2), todos os marcados passam a poder ser
             tank e o app escolhe a melhor divisão, mesmo que dois fiquem juntos.
@@ -200,7 +223,7 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
             <b className="text-fg">1,75x</b> (-12,5%), <b className="text-fg">1,5x</b> (-25%) ou <b className="text-fg">1x</b> (-50%). O dano é proporcional à efetividade, então o app
             tira essa parte do dano dele e fecha a rotação já com o debuff, para você ver se o dano ainda fecha. Digite o dano normal (o de 2x), como o jogo mostra.
           </p>
-          <p>Digite o dano que o jogo mostra para cada pokémon. Os Pokémon e os danos ficam salvos neste navegador: da próxima vez, só atualize os danos.</p>
+          <p>Digite o dano que o jogo mostra para cada pokémon (o histórico em Logs guarda só o do full combo). Os Pokémon e os danos ficam salvos neste navegador: da próxima vez, só atualize os danos.</p>
         </div>
       </Card>
 
