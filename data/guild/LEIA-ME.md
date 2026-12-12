@@ -36,14 +36,22 @@ Regras e metas: `src/lib/guild/rules.ts`. Cálculo do banco: `src/lib/guild/bank
 
 ## Salvando exportações pelo painel
 
-O botão **Salvar** (depois de "Enviar JSON") guarda a exportação assim:
+**Enviar JSON** já salva sozinho, sem precisar de outro clique:
 
-1. Tenta gravar em `data/guild` (funciona rodando no seu computador).
-2. Se o disco não deixar (Vercel é somente leitura), guarda no **banco de dados** (tabela `guild_exports`,
+1. A exportação vai para o **banco de dados** (tabela `guild_exports`,
    migration `supabase/migrations/0026_guild_exports.sql`).
+2. Se o banco não estiver configurado (por exemplo, rodando local sem Supabase), tenta gravar em `data/guild`.
 
-O quadro e o banco de pontos usam **as duas fontes juntas** (pasta + banco). Se a mesma exportação existir
-nas duas, vale a da pasta. Exportações salvas no banco podem ser apagadas pelo botão "Apagar do banco".
+Regras:
 
-Um arquivo enviado e **ainda não salvo** mostra o quadro como estava naquela data, somando só as
-exportações salvas até ela. Para uma semana passada entrar no banco de pontos, salve o arquivo.
+- Fica **uma exportação por guilda e por dia: a mais recente** (pelo horário do `exportedAt`).
+  Enviar de novo no mesmo dia troca a anterior. Enviar uma mais antiga do que a já salva é ignorado.
+  Essa regra vale também para os arquivos da pasta: de cada dia o quadro usa só a mais recente.
+- O quadro e o banco de pontos usam pasta + banco de dados juntos. Se a mesma exportação existir
+  nas duas, vale a da pasta.
+- Exportações salvas no banco podem ser apagadas pelo botão "Apagar do banco".
+- Se o salvamento falhar, o arquivo continua na tela e aparece "Tentar salvar de novo".
+- Depois de salvar, a tela volta para a exportação mais recente, onde o banco de pontos já aparece somado.
+
+Quem **não aparece** numa semana (que tem exportação) saiu da guilda: o banco dele zera.
+Se voltar no mesmo mês, começa do zero.

@@ -105,6 +105,51 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
     }
   }
 
+  /** Envia para o servidor, que guarda só a exportação mais recente de cada dia. */
+  async function saveExport(data: GuildExport, name: string) {
+    setSaving(true);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/admin/guild", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const result = (await response.json()) as {
+        ok?: boolean;
+        storage?: "pasta" | "banco";
+        status?: "saved" | "same" | "kept_newer";
+        replaced?: number;
+        keptAt?: string;
+        error?: string;
+      };
+      if (!response.ok) {
+        // Não salvou: o arquivo continua na tela para você poder tentar de novo.
+        setLocal({ data, name });
+        setMessage({ tone: "error", text: result.error ?? "Não foi possível salvar." });
+        return;
+      }
+      setLocal(null);
+      if (result.status === "kept_newer") {
+        setMessage({ tone: "ok", text: `Já existe uma exportação mais recente desse dia (${formatDate(result.keptAt ?? "")}). Ela foi mantida e este arquivo foi ignorado.` });
+      } else if (result.status === "same") {
+        setMessage({ tone: "ok", text: "Essa exportação já estava salva." });
+      } else {
+        const replaced = result.replaced ?? 0;
+        const where = result.storage === "pasta" ? "Salvo na pasta data/guild (para valer no site publicado, envie o arquivo pelo git)." : "Salvo.";
+        setMessage({ tone: "ok", text: replaced > 0 ? `${where} Trocou ${replaced === 1 ? "a exportação anterior" : `as ${replaced} exportações anteriores`} desse dia.` : where });
+      }
+      // Volta para a exportação mais recente: é onde o banco de pontos já aparece somado.
+      router.push("/quadro-guilda");
+      router.refresh();
+    } catch {
+      setLocal({ data, name });
+      setMessage({ tone: "error", text: "Falha de conexão ao salvar. Tente de novo." });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -117,40 +162,19 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
       } catch {
         throw new Error("Esse arquivo não é um JSON válido.");
       }
-      setLocal({ data: parseGuildExport(json), name: file.name });
-      setMessage({ tone: "ok", text: "Arquivo carregado. Ele só existe nesta tela até você salvar na pasta." });
+      const data = parseGuildExport(json);
+      if (canSave) await saveExport(data, file.name);
+      else {
+        setLocal({ data, name: file.name });
+        setMessage({ tone: "ok", text: "Arquivo carregado. Ele só existe nesta tela (entre na Administração para salvar)." });
+      }
     } catch (e) {
       setMessage({ tone: "error", text: e instanceof Error ? e.message : "Não foi possível ler o arquivo." });
     }
   }
 
-  async function handleSave() {
-    if (!local) return;
-    setSaving(true);
-    setMessage(null);
-    try {
-      const response = await fetch("/api/admin/guild", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(local.data),
-      });
-      const result = (await response.json()) as { ok?: boolean; file?: string; storage?: "pasta" | "banco"; error?: string };
-      if (!response.ok || !result.file) {
-        setMessage({ tone: "error", text: result.error ?? "Não foi possível salvar." });
-        return;
-      }
-      setMessage({
-        tone: "ok",
-        text: result.storage === "banco" ? "Salvo no banco de dados. Já entra no cálculo do banco de pontos." : "Salvo na pasta data/guild (para valer no site publicado, envie o arquivo pelo git).",
-      });
-      setLocal(null);
-      router.push(`/quadro-guilda?arquivo=${encodeURIComponent(result.file)}`);
-      router.refresh();
-    } catch {
-      setMessage({ tone: "error", text: "Falha de conexão. Tente de novo." });
-    } finally {
-      setSaving(false);
-    }
+  function handleSave() {
+    if (local) void saveExport(local.data, local.name);
   }
 
   async function handleDelete() {
@@ -215,7 +239,7 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
             <Clipboard className="size-4" aria-hidden /> Copiar imagem
           </button>
           <label className={`${buttonClass} cursor-pointer focus-within:outline-2 focus-within:outline-gold`}>
-            <Upload className="size-4" aria-hidden /> Enviar JSON
+            <Upload className="size-4" aria-hidden /> {saving ? "Salvando…" : "Enviar JSON"}
             <input type="file" accept="application/json,.json" onChange={handleUpload} className="sr-only" />
           </label>
           {!local && canSave && currentSource === "banco" && (
@@ -230,7 +254,7 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
               </button>
               {canSave && (
                 <button type="button" onClick={handleSave} disabled={saving} className={buttonClass}>
-                  <FolderInput className="size-4" aria-hidden /> {saving ? "Salvando…" : "Salvar"}
+                  <FolderInput className="size-4" aria-hidden /> {saving ? "Salvando…" : "Tentar salvar de novo"}
                 </button>
               )}
             </>
@@ -253,7 +277,7 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
             <Badge tone={local ? "gold" : "teal"}>{local ? "Arquivo enviado (não salvo)" : currentSource === "banco" ? "Salva no banco de dados" : "Pasta data/guild"}</Badge>
             <span>Exportado em {formatDate(active.exportedAt)}</span>
             {!local && !previous && files.length > 0 && <span>· sem exportação anterior para comparar níveis</span>}
-            {local && <span>· mostra o quadro nesta data, somando só as exportações salvas até ela. Clique em Salvar para entrar no banco de pontos.</span>}
+            {local && <span>· ainda não foi salvo: mostra o quadro nesta data. Clique em Salvar para entrar no banco de pontos.</span>}
           </div>
           <div className="overflow-hidden rounded-xl border border-line">
             <canvas
@@ -269,8 +293,8 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
         <Card className="px-6 py-12 text-center">
           <h2 className="text-lg font-medium">Nenhuma exportação encontrada</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-            Coloque o JSON da guilda na pasta <code className="rounded bg-raised px-1.5 py-0.5">data/guild</code> do projeto,
-            ou use “Enviar JSON” para ver a imagem agora.
+            Use “Enviar JSON” para mandar a exportação da guilda: ela é salva sozinha. Também dá para colocar o arquivo na pasta{" "}
+            <code className="rounded bg-raised px-1.5 py-0.5">data/guild</code> do projeto.
           </p>
         </Card>
       )}

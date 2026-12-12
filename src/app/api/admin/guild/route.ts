@@ -9,8 +9,9 @@ export const runtime = "nodejs";
 const EXPORTED_AT_RE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
 /**
- * Salva um JSON de guilda. Primeiro tenta a pasta data/guild (funciona no seu computador); se o disco não
- * deixar (Vercel é somente leitura), guarda no banco de dados. Só para quem está logado na Administração.
+ * Salva um JSON de guilda, de forma automática ao enviar. Vai para o banco de dados, onde fica só UMA exportação
+ * por dia (a mais recente). Se o banco não estiver pronto, tenta a pasta data/guild (computador local).
+ * Só para quem está logado na Administração.
  */
 export async function POST(request: Request) {
   if (!(await isAdminAuthenticated())) {
@@ -39,24 +40,28 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'O arquivo precisa ter "exportedAt" no formato AAAA-MM-DD HH:MM:SS.' }, { status: 400 });
   }
 
-  // 1) pasta data/guild
+  // 1) banco de dados (vale uma exportação por dia: a mais recente)
+  let dbError: ExportStoreError | null = null;
   try {
-    const file = await saveGuildExport(data);
-    return NextResponse.json({ ok: true, file, storage: "pasta" });
+    const result = await saveDbExport(data);
+    return NextResponse.json({ ok: true, storage: "banco", file: guildFileName(data), ...result });
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "EEXIST") {
-      return NextResponse.json({ error: "Essa exportação já está na pasta." }, { status: 409 });
+    if (!(e instanceof ExportStoreError)) {
+      return NextResponse.json({ error: "Não foi possível salvar a exportação." }, { status: 500 });
     }
-    // qualquer outro erro de disco (somente leitura, sem permissão...): cai para o banco de dados
+    if (!e.unavailable) return NextResponse.json({ error: e.message }, { status: e.status });
+    dbError = e; // banco não configurado / migration pendente: tenta a pasta (computador local)
   }
 
-  // 2) banco de dados
+  // 2) pasta data/guild (só funciona onde o disco é gravável, como no seu computador)
   try {
-    await saveDbExport(data);
-    return NextResponse.json({ ok: true, file: guildFileName(data), storage: "banco" });
+    const file = await saveGuildExport(data);
+    return NextResponse.json({ ok: true, storage: "pasta", file, status: "saved", replaced: 0 });
   } catch (e) {
-    if (e instanceof ExportStoreError) return NextResponse.json({ error: e.message }, { status: e.status });
-    return NextResponse.json({ error: "Não foi possível salvar a exportação." }, { status: 500 });
+    if ((e as NodeJS.ErrnoException).code === "EEXIST") {
+      return NextResponse.json({ ok: true, storage: "pasta", file: guildFileName(data), status: "same" });
+    }
+    return NextResponse.json({ error: dbError.message }, { status: dbError.status });
   }
 }
 

@@ -27,7 +27,7 @@ export async function loadGuildFolder(): Promise<GuildFolder> {
   try {
     names = (await readdir(GUILD_DIR)).filter((n) => n.toLowerCase().endsWith(".json"));
   } catch {
-    return { exports: [], skipped: [] };
+    names = []; // sem a pasta, ainda vale o que está salvo no banco de dados
   }
   names = names.sort().reverse().slice(0, MAX_FILES);
 
@@ -54,8 +54,17 @@ export async function loadGuildFolder(): Promise<GuildFolder> {
     // sem Supabase ou sem a tabela: só a pasta
   }
 
-  exports.sort((a, b) => (a.exportedAt === b.exportedAt ? (a.file < b.file ? 1 : -1) : a.exportedAt < b.exportedAt ? 1 : -1));
-  return { exports, skipped };
+  // Uma exportação por guilda e por dia: vale a mais recente (as outras do mesmo dia somem do quadro).
+  const newestOfDay = new Map<string, string>();
+  for (const e of exports) {
+    const key = `${e.guild}|${e.exportedAt.slice(0, 10)}`;
+    const best = newestOfDay.get(key);
+    if (!best || e.exportedAt > best) newestOfDay.set(key, e.exportedAt);
+  }
+  const latest = exports.filter((e) => newestOfDay.get(`${e.guild}|${e.exportedAt.slice(0, 10)}`) === e.exportedAt);
+
+  latest.sort((a, b) => (a.exportedAt === b.exportedAt ? (a.file < b.file ? 1 : -1) : a.exportedAt < b.exportedAt ? 1 : -1));
+  return { exports: latest, skipped };
 }
 
 export { guildFileName };

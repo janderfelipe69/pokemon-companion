@@ -11,6 +11,7 @@ import { GUILD_RULES } from "./rules";
  * Regras de calendário (as datas do JSON são horário de Brasília, sem fuso):
  *  - a semana vai de segunda a domingo (o boss fecha a semana no domingo às 21:30);
  *  - uma semana pertence ao mês em que ela TERMINA (o domingo). Ex.: semana de 30/11 a 06/12 é de dezembro;
+ *  - quem não aparece numa semana com exportação saiu da guilda: o banco dele zera (se voltar, começa do zero);
  *  - pontos e doações só crescem dentro da semana, então o total final de cada membro é o MAIOR valor visto
  *    nas exportações daquela semana. Isso evita perder pontos se alguém exportar logo depois do reset.
  */
@@ -148,6 +149,9 @@ export function computeBank(current: GuildExport, history: GuildExport[]): BankI
 
   const byMember = new Map<string, MemberBank>();
   for (const [monday, w] of ordered) {
+    // Quem não aparece numa semana (que tem exportação) saiu da guilda: o banco dele zera.
+    // Se voltar depois, começa do zero.
+    for (const name of [...byMember.keys()]) if (!w.peaks.has(name)) byMember.delete(name);
     for (const [name, peak] of w.peaks) {
       const total = peak.points + donationPointsOf(peak.contribution);
       const entry = byMember.get(name) ?? { bank: 0, closedTotal: 0, weeks: [] };
