@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeftRight, ArrowRight, Package, Target, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Package, Target, Trophy, Users, type LucideIcon } from "lucide-react";
 import { HomeShortcut } from "@/components/home/HomeShortcut";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { GUILD } from "@/config/guild";
@@ -10,6 +10,12 @@ import { getGuildEmblem } from "@/lib/guild/guildEmblem";
 const item = (href: string, label: string, description: string, icon: LucideIcon): NavItem => ({ href, label, description, icon });
 
 const sections = [
+  {
+    title: "Quadro",
+    hint: "Meta semanal, banco de pontos e seu histórico",
+    accent: "teal" as const,
+    items: [item("/guilda/quadro", "Quadro da guilda", "A última atualização da semana. Toque no seu nome para ver suas semanas anteriores", Trophy)],
+  },
   {
     title: "Troca",
     hint: "Entre os membros da guilda",

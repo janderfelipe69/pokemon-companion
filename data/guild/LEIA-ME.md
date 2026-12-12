@@ -55,3 +55,14 @@ Regras:
 
 Quem **não aparece** numa semana (que tem exportação) saiu da guilda: o banco dele zera.
 Se voltar no mesmo mês, começa do zero.
+
+## Quadro para os membros (só leitura)
+
+- Os membros logados na área da guilda veem o quadro em **`/guilda/quadro`** (atalho "Quadro da guilda" no hub `/guilda`).
+  Sempre aparece a **última atualização** que você enviou: não precisa avisar ninguém, é só enviar o JSON em `/quadro-guilda`.
+- Quem vê não consegue enviar, apagar nem trocar de exportação. Só você, logado na Administração, em `/quadro-guilda`.
+- A linha da própria pessoa fica destacada ("você") e ela tem o botão **Meu histórico**.
+- **Clicar (ou tocar) no nome** de qualquer membro abre o histórico dele: o mês atual semana a semana
+  (diárias, doações, total, saldo e banco acumulado) e, recolhidos, os meses anteriores com o resultado final de cada um.
+  O mesmo clique funciona no quadro do admin.
+- Para os membros só vão nome, pontos e doações das exportações antigas (o histórico é calculado no navegador).

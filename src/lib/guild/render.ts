@@ -240,7 +240,18 @@ function initialsOf(name: string): string {
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 const bankColor = (n: number) => (n > 0 ? TEAL : n < 0 ? RISK : TEXT_MUTED);
 
-export function drawBoard(ctx: Ctx, board: Board, emblem: CanvasImageSource | null = null): void {
+/** Onde cada membro foi desenhado (coordenadas lógicas da imagem), para saber em qual nome clicaram. */
+export type RowHit = { name: string; y: number; h: number };
+
+type DrawOptions = {
+  /** Nome a destacar com um contorno azul e "você" (a pessoa que está olhando). */
+  highlightName?: string;
+};
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+export function drawBoard(ctx: Ctx, board: Board, emblem: CanvasImageSource | null = null, options: DrawOptions = {}): RowHit[] {
+  const hits: RowHit[] = [];
   const p = new Painter(ctx);
   const H = boardHeight(board);
   const R = GUILD_RULES;
@@ -337,7 +348,7 @@ export function drawBoard(ctx: Ctx, board: Board, emblem: CanvasImageSource | nu
   const xBar = x0 + 474;
   const barW = 150;
   const xMeta = x0 + 642;
-  const endBank = x0 + 824;
+  const endBank = x0 + 834;
   const endMonth = x0 + contentW - 14;
 
   const hy = ly + legendH - 4;
@@ -370,12 +381,17 @@ export function drawBoard(ctx: Ctx, board: Board, emblem: CanvasImageSource | nu
         p.rrect(x0, y, contentW, cardH, 10, CARD, r.atRisk ? rgb(120, 60, 66) : PANEL_LINE);
       }
 
+      const mine = options.highlightName ? sameName(r.name, options.highlightName) : false;
+      if (mine) p.rrect(x0, y, contentW, cardH, 10, "rgba(0, 0, 0, 0)", BLUE, 2);
+      hits.push({ name: r.name, y, h: cardH });
+
       // status, nome, nível, dias offline
       p.circle(x0 + 20, cy, 6, r.status === "online" ? GREEN_DOT : GRAY_DOT);
       const nameColor = max ? GOLD_BRIGHT : r.atRisk ? RISK : TEXT_PRIMARY;
       const nameTxt = p.fit(r.name, 17, 246 - (max ? 24 : 0), true);
       p.text(xName, cy - 20, nameTxt, 17, nameColor, true);
       if (max) p.text(xName + p.width(nameTxt, 17, true) + 6, cy - 20, "★", 17, GOLD_BRIGHT, true);
+      if (mine) p.text(xName + p.width(nameTxt, 17, true) + (max ? 28 : 8), cy - 17, "você", 12, BLUE, true);
       const lvl = `Nível ${r.level}`;
       p.text(xName, cy + 2, lvl, 13, TEXT_MUTED);
       let subX = xName + p.width(lvl, 13);
@@ -418,4 +434,5 @@ export function drawBoard(ctx: Ctx, board: Board, emblem: CanvasImageSource | nu
   footerNotes(board).forEach((note, i) => {
     p.text(margin, y + 32 + i * noteH, p.fit(note.text, 13, contentW), 13, note.color);
   });
+  return hits;
 }

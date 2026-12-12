@@ -1,4 +1,3 @@
-import type { GuildExport } from "./types";
 import { GUILD_RULES } from "./rules";
 
 /**
@@ -15,6 +14,14 @@ import { GUILD_RULES } from "./rules";
  *  - pontos e doações só crescem dentro da semana, então o total final de cada membro é o MAIOR valor visto
  *    nas exportações daquela semana. Isso evita perder pontos se alguém exportar logo depois do reset.
  */
+
+/** O mínimo que o cálculo do banco precisa de uma exportação (um GuildExport completo também serve). */
+export type BankSource = {
+  guild: string;
+  /** "AAAA-MM-DD HH:MM:SS" */
+  exportedAt: string;
+  members: { name: string; points: number; contribution: number }[];
+};
 
 const DAY_MS = 86_400_000;
 const MONTH_NAMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -95,13 +102,13 @@ export type BankInfo = {
   byMember: Map<string, MemberBank>;
 };
 
-type Peak = { points: number; contribution: number };
+export type Peak = { points: number; contribution: number };
 
 /**
  * Calcula o banco de cada membro como estava na exportação `current`.
  * `history` pode trazer qualquer exportação (inclusive a própria `current` e as mais novas: são ignoradas).
  */
-export function computeBank(current: GuildExport, history: GuildExport[]): BankInfo | null {
+export function computeBank(current: BankSource, history: BankSource[]): BankInfo | null {
   const currentDay = dayOf(current.exportedAt);
   if (currentDay === null) return null;
 
@@ -182,3 +189,41 @@ function firstWeekOfMonth(month: string): DayNumber {
   const firstSunday = first + ((7 - weekday) % 7);
   return firstSunday - 6;
 }
+
+export type WeekGroup = {
+  /** Segunda-feira, "AAAA-MM-DD". */
+  start: string;
+  /** Domingo, "AAAA-MM-DD". */
+  end: string;
+  /** Mês em que a semana termina, "AAAA-MM". */
+  month: string;
+  /** Última exportação que caiu nesta semana. */
+  last: string;
+  /** Maior valor de pontos e doações de cada membro na semana. */
+  peaks: Map<string, Peak>;
+};
+
+/** Todas as semanas que têm exportação, da mais antiga para a mais nova (mesma regra de calendário do banco). */
+export function groupWeeks(exports: BankSource[]): WeekGroup[] {
+  const byMonday = new Map<DayNumber, WeekGroup>();
+  for (const e of exports) {
+    const day = dayOf(e.exportedAt);
+    if (day === null) continue;
+    const monday = mondayOf(day);
+    let week = byMonday.get(monday);
+    if (!week) {
+      week = { start: isoDate(monday), end: isoDate(monday + 6), month: monthOfWeek(monday), last: e.exportedAt, peaks: new Map() };
+      byMonday.set(monday, week);
+    }
+    if (e.exportedAt > week.last) week.last = e.exportedAt;
+    for (const m of e.members) {
+      const peak = week.peaks.get(m.name) ?? { points: 0, contribution: 0 };
+      peak.points = Math.max(peak.points, m.points);
+      peak.contribution = Math.max(peak.contribution, m.contribution);
+      week.peaks.set(m.name, peak);
+    }
+  }
+  return [...byMonday.entries()].sort((a, b) => a[0] - b[0]).map(([, w]) => w);
+}
+
+export { monthLabel };

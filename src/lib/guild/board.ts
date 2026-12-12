@@ -1,5 +1,5 @@
 import type { GuildExport } from "./types";
-import { computeBank, donationPointsOf, type BankInfo } from "./bank";
+import { computeBank, donationPointsOf, type BankInfo, type BankSource } from "./bank";
 import { GUILD_RULES } from "./rules";
 
 export { GUILD_RULES };
@@ -94,7 +94,7 @@ export function parseExportedAt(text: string): Date | null {
  * `previous` é a exportação logo anterior (variação de nível e quem entrou/saiu).
  * `history` são todas as exportações conhecidas: delas sai o banco de pontos do mês.
  */
-export function computeBoard(current: GuildExport, previous: GuildExport | null = null, history: GuildExport[] = []): Board {
+export function computeBoard(current: GuildExport, previous: GuildExport | null = null, history: BankSource[] = []): Board {
   const { goal, dailyWeekMax, riskThreshold } = GUILD_RULES;
   // Dias offline são contados a partir do momento da exportação (e não de "agora"),
   // para que uma exportação antiga continue mostrando os mesmos números.

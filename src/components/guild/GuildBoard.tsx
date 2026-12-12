@@ -1,18 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Clipboard, Download, FolderInput, Trash2, Undo2, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { GuildBankPanel } from "@/components/guild/GuildBankPanel";
+import { GuildBoardCanvas } from "@/components/guild/GuildBoardCanvas";
+import { MemberHistoryDialog } from "@/components/guild/MemberHistoryDialog";
 import { computeBoard, parseExportedAt } from "@/lib/guild/board";
 import { parseGuildExport } from "@/lib/guild/parse";
-import { BOARD_WIDTH, boardHeight, drawBoard } from "@/lib/guild/render";
 import type { GuildExport, GuildFileInfo } from "@/lib/guild/types";
 
-/** A imagem é desenhada em 2x para ficar nítida ao baixar. */
-const SCALE = 2;
 const MAX_UPLOAD_BYTES = 1_000_000;
 
 type Props = {
@@ -44,7 +43,7 @@ function fileSlug(guild: string): string {
 export function GuildBoard({ current, previous, currentFile, files, history, canSave }: Props) {
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [emblem, setEmblem] = useState<HTMLImageElement | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
   const [local, setLocal] = useState<{ data: GuildExport; name: string } | null>(null);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -52,23 +51,6 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
 
   const active = local?.data ?? current;
   const board = useMemo(() => (active ? computeBoard(active, local ? null : previous, history) : null), [active, previous, local, history]);
-
-  useEffect(() => {
-    const img = new Image();
-    img.onload = () => setEmblem(img);
-    img.src = "/guild/emblem.png";
-  }, []);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !board) return;
-    canvas.width = BOARD_WIDTH * SCALE;
-    canvas.height = boardHeight(board) * SCALE;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-    drawBoard(ctx, board, emblem);
-  }, [board, emblem]);
 
   function toBlob(): Promise<Blob | null> {
     return new Promise((resolve) => {
@@ -280,14 +262,16 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
             {local && <span>· ainda não foi salvo: mostra o quadro nesta data. Clique em Salvar para entrar no banco de pontos.</span>}
           </div>
           <div className="overflow-hidden rounded-xl border border-line">
-            <canvas
-              ref={canvasRef}
-              role="img"
-              aria-label={`Progresso semanal da guilda ${active.guild}: ${board.totals.guild} pontos no total e ${board.totals.risk} membros em risco.`}
-              className="block h-auto w-full"
+            <GuildBoardCanvas
+              board={board}
+              canvasRef={canvasRef}
+              onSelectMember={setSelected}
+              ariaLabel={`Progresso semanal da guilda ${active.guild}: ${board.totals.guild} pontos no total e ${board.totals.risk} membros em risco.`}
             />
           </div>
+          <p className="text-xs text-muted">Clique no nome de um membro para ver o histórico dele. Os membros veem este quadro (só leitura) em /guilda/quadro.</p>
           <GuildBankPanel board={board} />
+          <MemberHistoryDialog name={selected} board={board} history={history} onClose={() => setSelected(null)} />
         </>
       ) : (
         <Card className="px-6 py-12 text-center">
