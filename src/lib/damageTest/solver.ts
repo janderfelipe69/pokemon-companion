@@ -60,125 +60,200 @@ export const MODES: readonly Mode[] = [
 
 export type TeamPlan = { members: Mon[]; total: number };
 
-/** Divisão em que todos os times batem o dano exigido. */
-export type Plan = { teams: TeamPlan[]; spread: number; minMargin: number };
+/** Divisão em que todos os times batem o dano exigido. `bench` = quem sobrou da lista e ficou de fora. */
+export type Plan = { teams: TeamPlan[]; spread: number; minMargin: number; bench: Mon[] };
 
 /** Melhor tentativa quando nenhuma divisão fecha: o pior time faz `worst`. */
-export type Fallback = { teams: TeamPlan[]; worst: number; spread: number };
+export type Fallback = { teams: TeamPlan[]; worst: number; spread: number; bench: Mon[] };
 
 export type Objective = "equal" | "max-min";
 
-export type SolveOk = { ok: true; required: number; plan: Plan | null; fallback: Fallback | null; lureCount: number; runePct: number; berryCount: number; debuffCount: number; /** Marcou mais lures do que times: todos os marcados podem ser tank. */ flexLure: boolean };
+export type SolveOk = {
+  ok: true;
+  required: number;
+  plan: Plan | null;
+  fallback: Fallback | null;
+  /** Lures marcados na lista toda. */
+  lureCount: number;
+  runePct: number;
+  /** Berry e debuff dos Pokémon que entraram no time (se nada fecha, da lista toda). */
+  berryCount: number;
+  debuffCount: number;
+  /** Marcou mais lures do que times: todos os marcados podem ser tank. */
+  flexLure: boolean;
+  /** Quantos Pokémon havia na lista (o app escolhe os melhores para o time). */
+  poolSize: number;
+};
 export type SolveError = { ok: false; kind: "count" | "lure"; message: string };
 export type SolveResult = SolveOk | SolveError;
 
 const EPS = 1e-9;
 const cmp = (x: number, y: number) => (Math.abs(x - y) < EPS ? 0 : x - y);
 
-/** `true` se `a` é uma divisão melhor que `b` para o objetivo escolhido. */
-function better(a: Plan, b: Plan, objective: Objective): boolean {
-  const keys: [number, number][] =
-    objective === "max-min"
-      ? [[b.minMargin, a.minMargin], [a.spread, b.spread]] // maior margem do pior time primeiro
-      : [[a.spread, b.spread], [b.minMargin, a.minMargin]]; // times o mais parecidos possível
-  for (const [x, y] of keys) {
-    const c = cmp(x, y);
-    if (c) return c < 0;
-  }
-  return false;
-}
+/** Mínimo de Pokémon na lista para montar o time. */
+export const minMonsMessage = (mode: Mode, n: number) =>
+  `O modo ${mode.label} usa ${mode.size * mode.groups} pokémons: coloque pelo menos ${mode.size * mode.groups} na lista, com o dano preenchido (você tem ${n}).`;
+
+type Candidate = { groups: number[][]; min: number; max: number };
+type LureRules = { any: boolean; min: number; max: number; flex: boolean };
 
 /**
- * Divide os Pokémon em times (sem repetir) de forma que todos batam `required`.
- * Regras de lure: se há lures suficientes (um por time), cada time precisa de pelo menos 1;
+ * Regras de lure, olhando a lista toda: se há lures suficientes (um por time), cada time precisa de pelo menos 1;
  * no 3x3 um time pode ter vários, no 2x2x2 cada dupla tem no máximo 1.
  * Exceção (modo flexível): no 2x2x2, marcar mais lures do que duplas significa que todos os marcados podem ser tank.
  * Aí vale qualquer divisão com pelo menos 1 marcado por dupla, mesmo que dois fiquem juntos; em cada dupla
  * só 1 faz o lure e o outro joga como normal.
  */
+function lureRules(lureCount: number, mode: Mode): LureRules {
+  const { size: S, groups: K } = mode;
+  const flex = S < 3 && lureCount > K;
+  return { any: lureCount > 0, min: lureCount >= K ? 1 : 0, max: S >= 3 || flex ? S : 1, flex };
+}
+
+/**
+ * Procura a melhor forma de escolher `size × groups` Pokémon da lista e dividi-los em times.
+ *  - `req` = dano que cada time precisa fazer (null = sem exigência: devolve a divisão cujo pior time faz mais).
+ *  - `objective` "equal": times o mais parecidos possível; "max-min": o pior time o mais forte possível.
+ * Cada divisão é vista uma vez só (a ordem dos times não importa) e a busca corta os ramos que não podem ganhar.
+ */
+function search(dmg: readonly number[], lure: readonly boolean[], mode: Mode, rules: LureRules, req: number | null, objective: Objective): Candidate | null {
+  const { size: S, groups: K } = mode;
+  const N = dmg.length;
+  const used: boolean[] = new Array(N).fill(false);
+  const groups: number[][] = Array.from({ length: K }, () => []);
+  const totals: number[] = new Array(K).fill(0);
+  let best: Candidate | null = null;
+
+  const isBetter = (min: number, max: number, cur: Candidate): boolean => {
+    const keys: [number, number][] =
+      objective === "max-min"
+        ? [[cur.min, min], [max - min, cur.max - cur.min]] // pior time mais forte; depois, times mais parecidos
+        : [[max - min, cur.max - cur.min], [cur.min, min]]; // times mais parecidos; depois, pior time mais forte
+    for (const [x, y] of keys) {
+      const c = cmp(x, y);
+      if (c) return c < 0;
+    }
+    return false;
+  };
+
+  const floor = (): number => {
+    let f = req === null ? -Infinity : req - EPS;
+    if (best && objective === "max-min") f = Math.max(f, best.min - EPS);
+    return f;
+  };
+
+  const leaf = () => {
+    let min = Infinity;
+    let max = -Infinity;
+    for (const t of totals) {
+      if (t < min) min = t;
+      if (t > max) max = t;
+    }
+    if (req !== null && min < req - EPS) return;
+    if (!best || isBetter(min, max, best)) best = { groups: groups.map((g) => g.slice()), min, max };
+  };
+
+  const pickGroup = (g: number, prevFirst: number) => {
+    if (g === K) return leaf();
+    const members = groups[g]!;
+    const rec = (start: number, sum: number, lures: number) => {
+      if (members.length === S) {
+        if (rules.any && (lures < rules.min || lures > rules.max)) return;
+        if (sum < floor()) return;
+        totals[g] = sum;
+        pickGroup(g + 1, members[0]!);
+        return;
+      }
+      for (let i = start; i < N; i++) {
+        if (used[i]) continue;
+        if (members.length === 0 && i <= prevFirst) continue; // cada divisão só uma vez: o 1º de cada time vai crescendo
+        const l = lures + (lure[i] ? 1 : 0);
+        if (rules.any && l > rules.max) continue;
+        used[i] = true;
+        members.push(i);
+        rec(i + 1, sum + dmg[i]!, l);
+        members.pop();
+        used[i] = false;
+      }
+    };
+    rec(0, 0, 0);
+  };
+  pickGroup(0, -1);
+  return best;
+}
+
+/** Aplica runa, berry e debuff ao dano de cada Pokémon da lista. */
+function adjust(mons: readonly Mon[], runePct: number): Mon[] {
+  // A runa vale para todos; a Brute Berry só para quem a usa. Os dois bônus somam (ex.: runa 6% + berry 5% = +11%).
+  // O debuff (efetividade menor que a máxima) multiplica por cima dos bônus: dano × (1 + bônus) × (1 − debuff).
+  return mons.map((m) => ({ ...m, dmg: round1(m.dmg * (1 + (runePct + (m.berry ? BRUTE_BERRY_PCT : 0)) / 100) * (1 - (m.debuff ?? 0) / 100)) }));
+}
+
+function toPlanParts(pool: readonly Mon[], cand: Candidate, flex: boolean): { teams: TeamPlan[]; bench: Mon[] } {
+  const inTeam = new Set<number>();
+  const teams = cand.groups.map((g) => {
+    g.forEach((i) => inTeam.add(i));
+    const raw = g.map((i) => pool[i]!);
+    // Modo flexível: só 1 faz o lure por dupla (o de maior dano na ordem da Pokébar); o outro marcado joga como normal.
+    const members = flex ? demoteExtraLures(raw) : raw;
+    return { members, total: members.reduce((a, m) => a + m.dmg, 0) };
+  });
+  const bench = pool.filter((_, i) => !inTeam.has(i)).sort((a, b) => b.dmg - a.dmg);
+  return { teams, bench };
+}
+
+/**
+ * Escolhe os Pokémon da lista e os divide em times (sem repetir) de forma que todos os times batam `required`.
+ * A lista pode ter mais Pokémon do que o time usa (6): o app escolhe quem entra. Com mais de 6 o critério é o
+ * pior time mais forte possível ("max-min"); com exatamente 6 vale o `objective` pedido.
+ */
 export function solve(mons: readonly Mon[], opts: { required: number; mode: Mode; objective?: Objective; runePct?: number }): SolveResult {
   const { required, mode, objective = "equal", runePct = 0 } = opts;
   const { size: S, groups: K } = mode;
   const req = round1(required);
-  // A runa vale para todos; a Brute Berry só para quem a usa. Os dois bônus somam (ex.: runa 6% + berry 5% = +11%).
-  // O debuff (efetividade menor que a máxima) multiplica por cima dos bônus: dano × (1 + bônus) × (1 − debuff).
-  const pool = mons.map((m) => ({ ...m, dmg: round1(m.dmg * (1 + (runePct + (m.berry ? BRUTE_BERRY_PCT : 0)) / 100) * (1 - (m.debuff ?? 0) / 100)) }));
+  const pool = adjust(mons, runePct);
   const N = pool.length;
 
-  if (N !== S * K) {
-    return { ok: false, kind: "count", message: `O modo ${mode.label} usa todos os pokémons, sem repetir: precisa de exatamente ${S * K} na lista (você tem ${N}).` };
-  }
+  if (N < S * K) return { ok: false, kind: "count", message: minMonsMessage(mode, N) };
 
   const lureCount = pool.filter((p) => p.lure).length;
-  const minLures = lureCount >= K ? 1 : 0;
-  // Nas duplas, mais lures marcados do que duplas = todos os marcados podem ser tank (modo flexível).
-  const flexLure = S < 3 && lureCount > K;
-  const maxLures = S >= 3 || flexLure ? S : 1;
+  const rules = lureRules(lureCount, mode);
+  const dmg = pool.map((p) => p.dmg);
+  const lure = pool.map((p) => p.lure);
+  const effective: Objective = N > S * K ? "max-min" : objective;
 
-  const assign: number[] = new Array(N).fill(0);
-  const counts: number[] = new Array(K).fill(0);
   let plan: Plan | null = null;
   let fallback: Fallback | null = null;
-
-  const evaluate = () => {
-    const groups: Mon[][] = Array.from({ length: K }, () => []);
-    pool.forEach((p, i) => groups[assign[i] as number]!.push(p));
-    if (lureCount > 0) {
-      for (const g of groups) {
-        const c = g.filter((p) => p.lure).length;
-        if (c < minLures || c > maxLures) return;
-      }
+  const cand = search(dmg, lure, mode, rules, req, effective);
+  if (cand) {
+    const { teams, bench } = toPlanParts(pool, cand, rules.flex);
+    plan = { teams, spread: cand.max - cand.min, minMargin: cand.min - req, bench };
+  } else {
+    const fb = search(dmg, lure, mode, rules, null, "max-min");
+    if (fb) {
+      const { teams, bench } = toPlanParts(pool, fb, rules.flex);
+      fallback = { teams, worst: fb.min, spread: fb.max - fb.min, bench };
     }
-    const teams: TeamPlan[] = groups.map((g) => {
-      // Modo flexível: só 1 faz o lure por dupla (o de maior dano na ordem da Pokébar); o outro marcado joga como normal.
-      const members = flexLure ? demoteExtraLures(g) : g;
-      return { members, total: members.reduce((a, m) => a + m.dmg, 0) };
-    });
-    const totals = teams.map((t) => t.total);
-    const min = Math.min(...totals);
-    const max = Math.max(...totals);
-    if (min >= req - EPS) {
-      const cand: Plan = { teams, spread: max - min, minMargin: min - req };
-      if (!plan || better(cand, plan, objective)) plan = cand;
-      return;
-    }
-    if (plan) return;
-    // Entre divisões com o mesmo pior time, vale a mais equilibrada.
-    if (!fallback || cmp(min, fallback.worst) > 0 || (cmp(min, fallback.worst) === 0 && cmp(max - min, fallback.spread) < 0)) {
-      fallback = { teams, worst: min, spread: max - min };
-    }
-  };
-
-  const rec = (i: number) => {
-    if (i === N) return evaluate();
-    for (let t = 0; t < K; t++) {
-      if (counts[t]! < S) {
-        counts[t]!++;
-        assign[i] = t;
-        rec(i + 1);
-        counts[t]!--;
-      }
-    }
-  };
-  rec(0);
-
-  return { ok: true, required: req, plan, fallback, lureCount, runePct, berryCount: pool.filter((p) => p.berry).length, debuffCount: pool.filter((p) => (p.debuff ?? 0) > 0).length, flexLure };
-}
-
-/** Maior hazard que o time fecha em um modo (ou o tipo de erro que impediu a conta). */
-export function highestHazard(mons: readonly Mon[], mode: Mode, runePct: number): { kind: "count" | "lure" } | { kind: "ok"; hazard: number | null } {
-  let best: number | null = null;
-  for (const h of HAZARDS) {
-    const r = solve(mons, { required: requiredDamage(h), mode, runePct });
-    if (!r.ok) return { kind: r.kind };
-    if (r.plan) best = h;
   }
-  return { kind: "ok", hazard: best };
+
+  const chosen = (plan ?? fallback)?.teams.flatMap((t) => t.members) ?? pool;
+  return {
+    ok: true,
+    required: req,
+    plan,
+    fallback,
+    lureCount,
+    runePct,
+    berryCount: chosen.filter((p) => p.berry).length,
+    debuffCount: chosen.filter((p) => (p.debuff ?? 0) > 0).length,
+    flexLure: rules.flex,
+    poolSize: N,
+  };
 }
 
 export type HintTeam = { team: TeamPlan; missing: number; weakest: Mon | null };
 /** Quando nada fecha: a melhor divisão possível e quanto falta para o hazard 0. */
-export type Hint = { need: number; totalMissing: number; teams: HintTeam[] };
+export type Hint = { need: number; totalMissing: number; teams: HintTeam[]; bench: Mon[] };
 
 function buildHint(mons: readonly Mon[], mode: Mode, runePct: number): Hint | null {
   const r = solve(mons, { required: 0, mode, objective: "max-min", runePct });
@@ -190,7 +265,7 @@ function buildHint(mons: readonly Mon[], mode: Mode, runePct: number): Hint | nu
       return { team: { ...team, members: sorted }, missing: Math.max(0, need - team.total), weakest: sorted[sorted.length - 1] ?? null };
     })
     .sort((a, b) => a.missing - b.missing || b.team.total - a.team.total);
-  return { need, totalMissing: teams.reduce((a, x) => a + x.missing, 0), teams };
+  return { need, totalMissing: teams.reduce((a, x) => a + x.missing, 0), teams, bench: r.plan.bench };
 }
 
 export type ModeAnalysis = {
@@ -210,28 +285,30 @@ export type Analysis = { countError: string | null; modes: ModeAnalysis[] };
 
 /** Roda todos os hazards nos dois modos (3x3 e 2x2x2) para a lista de Pokémon. */
 export function analyze(mons: readonly Mon[], runePct: number): Analysis {
-  const first = solve(mons, { required: 0, mode: MODES[0]!, runePct });
-  if (!first.ok && first.kind === "count") return { countError: first.message, modes: [] };
+  const first = MODES[0]!;
+  if (mons.length < first.size * first.groups) return { countError: minMonsMessage(first, mons.length), modes: [] };
+
+  const pool = adjust(mons, runePct);
+  const dmg = pool.map((p) => p.dmg);
+  const lure = pool.map((p) => p.lure);
+  const lureCount = pool.filter((p) => p.lure).length;
 
   const modes = MODES.map<ModeAnalysis>((mode) => {
+    // Uma busca só dá o melhor "pior time" possível; cada hazard fecha se o dano exigido cabe nele.
+    const top = search(dmg, lure, mode, lureRules(lureCount, mode), null, "max-min");
     const ok: Record<number, boolean | null> = {};
-    let error: string | null = null;
     let best: number | null = null;
-    let result: SolveOk | null = null;
     for (const h of HAZARDS) {
-      const r = solve(mons, { required: requiredDamage(h), mode, runePct });
-      if (!r.ok) {
-        error = r.message;
-        ok[h] = null;
-        continue;
-      }
-      ok[h] = !!r.plan;
-      if (r.plan) {
-        best = h;
-        result = r;
-      }
+      const closes = top !== null && top.min >= round1(requiredDamage(h)) - EPS;
+      ok[h] = closes;
+      if (closes) best = h;
     }
-    return { mode, error, ok, best, result, hint: !error && best === null ? buildHint(mons, mode, runePct) : null };
+    let result: SolveOk | null = null;
+    if (best !== null) {
+      const r = solve(mons, { required: requiredDamage(best), mode, runePct });
+      result = r.ok ? r : null;
+    }
+    return { mode, error: null, ok, best, result, hint: best === null ? buildHint(mons, mode, runePct) : null };
   });
   return { countError: null, modes };
 }

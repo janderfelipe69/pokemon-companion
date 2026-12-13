@@ -93,9 +93,13 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
       <AttackRune teamName={team.name} rune={team.rune} dispatch={dispatch} />
 
       <Card>
-        <h2 className="mb-3 flex items-baseline gap-2 text-lg font-semibold">
-          Pokémons <span className="text-sm font-normal text-muted">({filled}/{MAX_SLOTS})</span>
+        <h2 className="flex items-baseline gap-2 text-lg font-semibold">
+          Pokémons <span className="text-sm font-normal text-muted">({filled})</span>
         </h2>
+        <p className="mb-3 mt-1 text-sm text-muted">
+          Coloque quantos pokémons quiser (até {MAX_SLOTS}), todos eficazes na hunt. O app escolhe os <b className="text-fg">6 melhores</b> e a melhor divisão em rotações, separado para o 3x3 e para
+          o 2x2x2.
+        </p>
         <div className="mb-1 hidden items-center gap-2 px-0.5 text-xs text-muted sm:flex">
           <span className="flex-1">Pokémon (da Pokédex)</span>
           <span className="w-28" title="Dano com todas as skills">Full combo (k)</span>
@@ -196,17 +200,21 @@ export function RotationTab({ state, dispatch, index, byId }: Props) {
         </div>
         <div className="mt-4 space-y-2 text-sm text-muted">
           <p>
+            <b className="text-fg">Lista maior que 6:</b> o app testa todas as combinações e mostra, em cada modo, quais 6 entram, como ficam as rotações e quem ficou de fora. Com mais pokémons na
+            lista o resultado só melhora (ou fica igual): você não precisa montar vários times para testar.
+          </p>
+          <p>
             <b className="text-fg">Full combo e Small combo:</b> o <b className="text-fg">full</b> é o dano do pokémon com todas as skills. O <b className="text-fg">small</b> é o dano{" "}
             <b className="text-fg">sem a skill mais longa</b>, para uma hunt mais rápida. Preencha os dois e clique em <b className="text-fg">Montar rotação</b>: o app monta o time duas vezes,
-            uma com cada dano, e você escolhe qual ver. O small é opcional e não precisa ser de todos: o pokémon que ficar sem small entra no time do small com o dano do full (nem todo pokémon perde skill). Lure, berry, debuff e runa valem para os dois.
+            uma com cada dano, e você escolhe qual ver. O small é opcional e não precisa ser de todos: o pokémon que ficar sem small entra no time do small com o dano do full (nem todo pokémon perde skill). Por exemplo, deixe o small vazio nos que mantêm o combo completo (como os lures) e preencha só nos que tiram a skill mais longa. Lure, berry, debuff e runa valem para os dois.
           </p>
           <p>
             <b className="text-fg">Lure:</b> marque nos pokémons que fazem o lure (offtank). No 3x3 cada time precisa de pelo menos 1 lure (pode ter mais). No 2x2x2
             cada dupla tem 1 lure + 1 normal. Se marcar mais lures do que times (mais de 3 no 2x2x2), todos os marcados passam a poder ser
-            tank e o app escolhe a melhor divisão, mesmo que dois fiquem juntos.
+            tank e o app escolhe quais entram e a melhor divisão, mesmo que dois fiquem juntos.
           </p>
           <p>
-            <b className="text-fg">Berry:</b> simula a <b className="text-fg">Brute Berry</b> (+{BRUTE_BERRY_PCT}% de dano só no pokémon marcado, dura 1 h). Marque em quantos quiser, até nos 6, e veja até qual hazard dá para subir antes de
+            <b className="text-fg">Berry:</b> simula a <b className="text-fg">Brute Berry</b> (+{BRUTE_BERRY_PCT}% de dano só no pokémon marcado, dura 1 h). Marque em quantos quiser e veja até qual hazard dá para subir antes de
             comprar. Digite o dano <b className="text-fg">sem</b> a berry; o app soma o bônus (junto com o da runa).
           </p>
           <p>

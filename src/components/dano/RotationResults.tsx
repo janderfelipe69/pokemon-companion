@@ -5,7 +5,7 @@ import { Cherry, CircleCheck, CircleX, ChevronDown, Lightbulb, Minus, Shield, Tr
 import { Card } from "@/components/ui/Card";
 import { fmtK, fmtNum, fmtSignedK } from "@/lib/damageTest/format";
 import { dropsFor, effectsOf, ESTIMATED_HAZARDS, HAZARDS, precisionFor, requiredDamage } from "@/lib/damageTest/hazards";
-import { BRUTE_BERRY_PCT, pokebarOrder, type Analysis, type Hint, type Mode, type ModeAnalysis, type Plan } from "@/lib/damageTest/solver";
+import { BRUTE_BERRY_PCT, pokebarOrder, type Analysis, type Hint, type Mode, type ModeAnalysis, type Mon, type Plan } from "@/lib/damageTest/solver";
 import type { DexOption } from "@/lib/damageTest/search";
 import { PokemonThumb } from "./PokemonThumb";
 import { badText, okText, td, th } from "./ui";
@@ -111,6 +111,11 @@ function HintBlock({ hint, unit }: { hint: Hint; unit: string }) {
           </li>
         ))}
       </ul>
+      {hint.bench.length > 0 && (
+        <p className="mt-3 text-muted">
+          Já escolhi os melhores 6 da lista. Ficaram de fora: {hint.bench.map((m) => `${m.name} ${fmtNum(m.dmg)}k`).join(", ")}.
+        </p>
+      )}
       {hint.teams.some((t) => t.missing > 0) && (
         <p className="mt-3 text-muted">
           Comece pela {unit.toLowerCase()} mais perto de fechar ({fmtK(hint.teams.find((t) => t.missing > 0)!.missing)} de falta) e vá subindo os pokémons mais fracos de cada{" "}
@@ -173,6 +178,43 @@ function ComboTile({ combo, analysis, small, selected, onSelect }: { combo: (typ
 
 // ---------- detalhe de um modo ----------
 
+/** Avisa quem, dentro do time escolhido, está com o dano do full porque não tem small preenchido. */
+function FullInSmallNote({ mode, usingFull }: { mode: ModeAnalysis; usingFull: string[] }) {
+  const inTeam = new Set(mode.result?.plan?.teams.flatMap((t) => t.members.map((m) => m.name)) ?? []);
+  const names = usingFull.filter((n) => inTeam.has(n));
+  if (names.length === 0) return null;
+  return (
+    <p className="rounded-lg border border-line bg-raised px-4 py-2.5 text-sm text-muted">
+      Sem small combo preenchido, entraram com o dano do <b className="text-fg">full</b>: <b className="text-fg">{names.join(", ")}</b>.
+    </p>
+  );
+}
+
+function Bench({ mons, lookup }: { mons: Mon[]; lookup: Lookup }) {
+  if (mons.length === 0) return null;
+  return (
+    <Card>
+      <h4 className="text-sm font-semibold">
+        Ficaram de fora <span className="font-normal text-muted">({mons.length})</span>
+      </h4>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {mons.map((m, i) => (
+          <li key={`${m.id ?? m.name}-${i}`} className="flex items-center gap-2 rounded-lg border border-line bg-raised px-2.5 py-1.5 text-sm">
+            <PokemonThumb src={lookup(m.id)?.image ?? null} alt="" className="size-6" />
+            <span>{m.name}</span>
+            {m.lure && (
+              <span className={`${chip} border-line text-muted`}>
+                <Shield className="size-3" aria-hidden /> lure
+              </span>
+            )}
+            <b className="tabular-nums text-muted">{fmtK(m.dmg)}</b>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 function ModeDetail({ m, comboLabel, lookup }: { m: ModeAnalysis; comboLabel: string; lookup: Lookup }) {
   if (m.error) {
     return (
@@ -212,7 +254,11 @@ function ModeDetail({ m, comboLabel, lookup }: { m: ModeAnalysis; comboLabel: st
             <h3 className={`mt-1 flex items-center gap-2 text-2xl font-semibold ${okText}`}>
               <CircleCheck className="size-7" aria-hidden /> Hazard {b}
             </h3>
-            <p className="mt-0.5 text-sm text-muted">É até onde esse time vai.</p>
+            <p className="mt-0.5 text-sm text-muted">
+              {r.poolSize > plan.teams.reduce((n, t) => n + t.members.length, 0)
+                ? `É até onde dá chegando com os melhores 6 dos ${r.poolSize} da lista.`
+                : "É até onde esse time vai."}
+            </p>
           </div>
           <div className="text-right">
             <p className="text-xs text-muted">Dano exigido por {m.mode.unit.toLowerCase()}</p>
@@ -257,6 +303,7 @@ function ModeDetail({ m, comboLabel, lookup }: { m: ModeAnalysis; comboLabel: st
           <TeamCard key={i} index={i} total={t.total} required={r.required} members={t.members} lookup={lookup} />
         ))}
       </div>
+      <Bench mons={plan.bench} lookup={lookup} />
     </>
   );
 }
@@ -379,11 +426,7 @@ export function RotationResults({ result, lookup, initialCombo = "full", initial
                 );
               })}
             </div>
-            {combo === "small" && small.kind === "ok" && small.usingFull.length > 0 && (
-              <p className="rounded-lg border border-line bg-raised px-4 py-2.5 text-sm text-muted">
-                Sem small combo preenchido, entraram com o dano do <b className="text-fg">full</b>: <b className="text-fg">{small.usingFull.join(", ")}</b>.
-              </p>
-            )}
+            {combo === "small" && small.kind === "ok" && <FullInSmallNote mode={mode} usingFull={small.usingFull} />}
             <ModeDetail m={mode} comboLabel={comboMeta.label} lookup={lookup} />
             <AllHazards modes={analysis.modes} highlight={mode.best} />
           </>

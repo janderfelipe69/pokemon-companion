@@ -1,6 +1,9 @@
 import type { DebuffPct, Mon } from "./solver";
 
-export const MAX_SLOTS = 6;
+/** Linhas que a lista começa tendo (e que voltam ao limpar). */
+export const START_SLOTS = 6;
+/** Máximo de Pokémon na lista: o app escolhe os 6 melhores entre eles para cada modo. */
+export const MAX_SLOTS = 24;
 export const MAX_RUNE = 50;
 const MAX_LOGS = 500;
 const STORAGE_KEY = "pokemon-companion:teste-de-dano:v1";
@@ -31,7 +34,7 @@ export type DamageLog = { team: string; id: string | null; name: string; old: nu
 export type DamageState = { teams: DamageTeam[]; cur: number; logs: DamageLog[] };
 
 export const blankSlot = (): Slot => ({ id: null, name: "", dmg: "", small: "", lure: false, berry: false, debuff: 0, prev: 0 });
-export const blankSlots = (): Slot[] => Array.from({ length: MAX_SLOTS }, blankSlot);
+export const blankSlots = (): Slot[] => Array.from({ length: START_SLOTS }, blankSlot);
 
 export const initialState = (): DamageState => ({ teams: [{ name: "Time 1", slots: blankSlots(), rune: 0 }], cur: 0, logs: [] });
 
