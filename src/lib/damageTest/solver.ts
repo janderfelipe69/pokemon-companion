@@ -19,7 +19,18 @@ export type DebuffPct = 0 | 12.5 | 25 | 50;
 
 /** Pokémon já validado: tem nome e dano maior que zero. `dmg` em k, sem o bônus da runa nem da Brute Berry. */
 /** `dmg` em k, sem runa, berry nem debuff. `debuff` em % de dano a menos (0, 12,5, 25 ou 50). */
-export type Mon = { id: string | null; name: string; dmg: number; lure: boolean; berry?: boolean; debuff?: number };
+export type Mon = {
+  id: string | null;
+  name: string;
+  dmg: number;
+  lure: boolean;
+  berry?: boolean;
+  debuff?: number;
+  /** Dano do small combo (sem a skill mais longa), em k, se foi informado. */
+  small?: number;
+  /** Só no resultado do time do small combo: qual dano o Pokémon usa ("full" = tank, "small" = quem bate). */
+  combo?: "full" | "small";
+};
 
 /**
  * Ordem de cada rotação, igual à da Pokébar: quem tem lure primeiro, depois o Pokémon normal
@@ -79,24 +90,43 @@ export type SolveOk = {
   /** Berry e debuff dos Pokémon que entraram no time (se nada fecha, da lista toda). */
   berryCount: number;
   debuffCount: number;
-  /** Marcou mais lures do que times: todos os marcados podem ser tank. */
+  /** Marcou mais lures do que times: todos os marcados podem ser tank. (Só no full combo.) */
   flexLure: boolean;
+  /** Time do small combo: quem tanka usa o dano do full e quem bate usa o do small. */
+  roleMode: boolean;
   /** Quantos Pokémon havia na lista (o app escolhe os melhores para o time). */
   poolSize: number;
 };
 export type SolveError = { ok: false; kind: "count" | "lure"; message: string };
 export type SolveResult = SolveOk | SolveError;
 
+/** Qual time montar: "full" = todos com o dano do full combo; "small" = tanks no full e quem bate no small. */
+export type ComboKind = "full" | "small";
+
 const EPS = 1e-9;
 const cmp = (x: number, y: number) => (Math.abs(x - y) < EPS ? 0 : x - y);
+
+/** No time do small combo, quantos Pokémon tankam (usam o dano do full); os outros 3 batem com o small. */
+export const SMALL_TANKS = 3;
 
 /** Mínimo de Pokémon na lista para montar o time. */
 export const minMonsMessage = (mode: Mode, n: number) =>
   `O modo ${mode.label} usa ${mode.size * mode.groups} pokémons: coloque pelo menos ${mode.size * mode.groups} na lista, com o dano preenchido (você tem ${n}).`;
 
-/** `sorted`: o total de cada time, do menor para o maior. */
-type Candidate = { groups: number[][]; min: number; max: number; sorted: number[] };
+/** `sorted`: o total de cada time, do menor para o maior. `tanks`: (só no small) quem tanka em cada time. */
+type Candidate = { groups: number[][]; min: number; max: number; sorted: number[]; tanks: number[][] };
 type LureRules = { any: boolean; min: number; max: number; flex: boolean };
+type Damages = {
+  /** Dano com o full combo (já com runa, berry e debuff). */
+  full: readonly number[];
+  /** Dano de quem bate no small combo (o small se foi informado, senão o full). */
+  hit: readonly number[];
+  /** Pode bater no time do small: tem small preenchido, ou não é lure (aí bate com o dano do full). Lure sem small só tanka. */
+  canHit: readonly boolean[];
+  lure: readonly boolean[];
+  /** true = time do small combo (tank no full, quem bate no small). */
+  roles: boolean;
+};
 
 /**
  * Regras de lure, olhando a lista toda: se há lures suficientes (um por time), cada time precisa de pelo menos 1;
@@ -117,14 +147,26 @@ function lureRules(lureCount: number, mode: Mode): LureRules {
  *  - `objective` "equal": times o mais parecidos possível; "max-min": o pior time o mais forte possível e, em caso de
  *    empate, o segundo pior time o mais forte possível, e assim por diante (nunca deixa de fora um Pokémon mais forte
  *    só para equilibrar os times).
+ *
+ * Time do full combo (`roles` falso): todos entram com o dano do full.
+ * Time do small combo (`roles` verdadeiro): em cada time, quem tanka (só quem está marcado como lure) entra com o dano
+ * do full e quem bate entra com o dano do small. No máximo `SMALL_TANKS` (3) tankam; cada time precisa de pelo menos 1
+ * tank (se há lures marcados para todos os times) e de pelo menos 1 Pokémon que bate. A busca escolhe quem tanka.
+ *
  * Cada divisão é vista uma vez só (a ordem dos times não importa) e a busca corta os ramos que não podem ganhar.
  */
-function search(dmg: readonly number[], lure: readonly boolean[], mode: Mode, rules: LureRules, req: number | null, objective: Objective): Candidate | null {
+function search(d: Damages, mode: Mode, rules: LureRules, req: number | null, objective: Objective): Candidate | null {
   const { size: S, groups: K } = mode;
-  const N = dmg.length;
+  const { full, hit, canHit, lure, roles } = d;
+  const N = full.length;
   const used: boolean[] = new Array(N).fill(false);
   const groups: number[][] = Array.from({ length: K }, () => []);
   const totals: number[] = new Array(K).fill(0);
+  // Só no small: o total do time para 0, 1, 2... tanks, e quantos tanks o time pode ter.
+  const vals: number[][] = Array.from({ length: K }, () => []);
+  const tLo: number[] = new Array(K).fill(0);
+  const tHi: number[] = new Array(K).fill(0);
+  const tv: number[] = new Array(K).fill(0);
   let best: Candidate | null = null;
 
   const isBetter = (min: number, max: number, sum: number, cur: Candidate): boolean => {
@@ -134,11 +176,11 @@ function search(dmg: readonly number[], lure: readonly boolean[], mode: Mode, ru
       // Empate no pior time: vale o que tem os outros times mais fortes (o time todo faz mais dano).
       // Com 2 times o outro é o `max`; com 3, o do meio sai da soma (sem ordenar nada a cada divisão).
       if (K === 3) {
-        const d = cmp(cur.sorted[1]!, sum - min - max);
-        if (d) return d < 0;
+        const d2 = cmp(cur.sorted[1]!, sum - min - max);
+        if (d2) return d2 < 0;
       }
-      const d = cmp(cur.max, max);
-      if (d) return d < 0;
+      const d3 = cmp(cur.max, max);
+      if (d3) return d3 < 0;
       return false;
     }
     // "equal": times mais parecidos; depois, pior time mais forte
@@ -155,7 +197,17 @@ function search(dmg: readonly number[], lure: readonly boolean[], mode: Mode, ru
     return f;
   };
 
-  const leaf = () => {
+  /** Quem tanka em cada time: os lures sem small (que só tankam) e, para completar, os lures que mais ganham usando o full. */
+  const tankersOf = (g: number): number[] => {
+    const forced = groups[g]!.filter((i) => lure[i] && !canHit[i]);
+    const optional = groups[g]!
+      .filter((i) => lure[i] && canHit[i])
+      .sort((a, b) => full[b]! - hit[b]! - (full[a]! - hit[a]!) || a - b)
+      .slice(0, Math.max(0, tv[g]! - forced.length));
+    return [...forced, ...optional];
+  };
+
+  const evaluate = () => {
     let min = Infinity;
     let max = -Infinity;
     let sum = 0;
@@ -165,17 +217,59 @@ function search(dmg: readonly number[], lure: readonly boolean[], mode: Mode, ru
       sum += t;
     }
     if (req !== null && min < req - EPS) return;
-    if (!best || isBetter(min, max, sum, best)) best = { groups: groups.map((g) => g.slice()), min, max, sorted: totals.slice().sort((x, y) => x - y) };
+    if (!best || isBetter(min, max, sum, best)) {
+      best = { groups: groups.map((g) => g.slice()), min, max, sorted: totals.slice().sort((x, y) => x - y), tanks: roles ? groups.map((_, g) => tankersOf(g)) : [] };
+    }
+  };
+
+  /** Small: escolhe quantos tanks cada time tem (no total, no máximo SMALL_TANKS). */
+  const chooseTanks = (g: number, left: number) => {
+    if (g === K) return evaluate();
+    for (let t = tLo[g]!; t <= Math.min(tHi[g]!, left); t++) {
+      tv[g] = t;
+      totals[g] = vals[g]![t]!;
+      chooseTanks(g + 1, left - t);
+    }
   };
 
   const pickGroup = (g: number, prevFirst: number) => {
-    if (g === K) return leaf();
+    if (g === K) return roles ? chooseTanks(0, SMALL_TANKS) : evaluate();
     const members = groups[g]!;
     const rec = (start: number, sum: number, lures: number) => {
       if (members.length === S) {
-        if (rules.any && (lures < rules.min || lures > rules.max)) return;
-        if (sum < floor()) return;
-        totals[g] = sum;
+        if (!roles) {
+          if (rules.any && (lures < rules.min || lures > rules.max)) return;
+          if (sum < floor()) return;
+          totals[g] = sum;
+        } else {
+          // Quem bate usa o small; os marcados como lure podem tankar e aí usam o full (no máximo S - 1 por time).
+          // Lure sem small não bate (não tem dano de small): só entra tankando.
+          let base = 0;
+          let forced = 0;
+          const gains: number[] = [];
+          for (const i of members) {
+            if (lure[i] && !canHit[i]) {
+              base += full[i]!;
+              forced++;
+            } else {
+              base += hit[i]!;
+              if (lure[i]) gains.push(full[i]! - hit[i]!);
+            }
+          }
+          gains.sort((x, y) => y - x);
+          const lo = Math.max(rules.any ? rules.min : 0, forced);
+          const hi = Math.min(S - 1, forced + gains.length, SMALL_TANKS);
+          if (lo > hi) return;
+          const v: number[] = [];
+          v[forced] = base;
+          for (let t = forced + 1; t <= hi; t++) v[t] = v[t - 1]! + gains[t - forced - 1]!;
+          let top = -Infinity;
+          for (let t = lo; t <= hi; t++) if (v[t]! > top) top = v[t]!;
+          if (top < floor()) return;
+          vals[g] = v;
+          tLo[g] = lo;
+          tHi[g] = hi;
+        }
         pickGroup(g + 1, members[0]!);
         return;
       }
@@ -183,10 +277,10 @@ function search(dmg: readonly number[], lure: readonly boolean[], mode: Mode, ru
         if (used[i]) continue;
         if (members.length === 0 && i <= prevFirst) continue; // cada divisão só uma vez: o 1º de cada time vai crescendo
         const l = lures + (lure[i] ? 1 : 0);
-        if (rules.any && l > rules.max) continue;
+        if (!roles && rules.any && l > rules.max) continue;
         used[i] = true;
         members.push(i);
-        rec(i + 1, sum + dmg[i]!, l);
+        rec(i + 1, sum + (roles ? 0 : full[i]!), l);
         members.pop();
         used[i] = false;
       }
@@ -197,34 +291,53 @@ function search(dmg: readonly number[], lure: readonly boolean[], mode: Mode, ru
   return best;
 }
 
-/** Aplica runa, berry e debuff ao dano de cada Pokémon da lista. */
+/** Aplica runa, berry e debuff ao dano (full e small) de cada Pokémon da lista. */
 function adjust(mons: readonly Mon[], runePct: number): Mon[] {
   // A runa vale para todos; a Brute Berry só para quem a usa. Os dois bônus somam (ex.: runa 6% + berry 5% = +11%).
   // O debuff (efetividade menor que a máxima) multiplica por cima dos bônus: dano × (1 + bônus) × (1 − debuff).
-  return mons.map((m) => ({ ...m, dmg: round1(m.dmg * (1 + (runePct + (m.berry ? BRUTE_BERRY_PCT : 0)) / 100) * (1 - (m.debuff ?? 0) / 100)) }));
+  return mons.map((m) => {
+    const factor = (1 + (runePct + (m.berry ? BRUTE_BERRY_PCT : 0)) / 100) * (1 - (m.debuff ?? 0) / 100);
+    return { ...m, dmg: round1(m.dmg * factor), small: m.small === undefined ? undefined : round1(m.small * factor) };
+  });
 }
 
-function toPlanParts(pool: readonly Mon[], cand: Candidate, flex: boolean): { teams: TeamPlan[]; bench: Mon[] } {
+function toPlanParts(pool: readonly Mon[], cand: Candidate, flex: boolean, roles: boolean): { teams: TeamPlan[]; bench: Mon[] } {
   const inTeam = new Set<number>();
-  const teams = cand.groups.map((g) => {
+  const teams = cand.groups.map((g, gi) => {
     g.forEach((i) => inTeam.add(i));
-    const raw = g.map((i) => pool[i]!);
-    // Modo flexível: só 1 faz o lure por dupla (o de maior dano na ordem da Pokébar); o outro marcado joga como normal.
-    const members = flex ? demoteExtraLures(raw) : raw;
+    let members: Mon[];
+    if (roles) {
+      // Quem tanka fica com o lure e o dano do full; quem bate joga como normal, com o dano do small (ou do full, se não tem small).
+      const tanks = new Set(cand.tanks[gi]);
+      members = g.map((i) => {
+        const m = pool[i]!;
+        return tanks.has(i) ? { ...m, lure: true, combo: "full" as const } : { ...m, dmg: m.small ?? m.dmg, lure: false, combo: m.small !== undefined ? ("small" as const) : ("full" as const) };
+      });
+    } else {
+      const raw = g.map((i) => pool[i]!);
+      // Modo flexível: só 1 faz o lure por dupla (o de maior dano na ordem da Pokébar); o outro marcado joga como normal.
+      members = flex ? demoteExtraLures(raw) : raw;
+    }
     return { members, total: members.reduce((a, m) => a + m.dmg, 0) };
   });
   const bench = pool.filter((_, i) => !inTeam.has(i)).sort((a, b) => b.dmg - a.dmg);
   return { teams, bench };
 }
 
+function damagesOf(pool: readonly Mon[], roles: boolean): Damages {
+  return { full: pool.map((p) => p.dmg), hit: pool.map((p) => p.small ?? p.dmg), canHit: pool.map((p) => p.small !== undefined || !p.lure), lure: pool.map((p) => p.lure), roles };
+}
+
 /**
  * Escolhe os Pokémon da lista e os divide em times (sem repetir) de forma que todos os times batam `required`.
- * A lista pode ter mais Pokémon do que o time usa (6): o app escolhe quem entra. Com mais de 6 o critério é o
- * pior time mais forte possível ("max-min"); com exatamente 6 vale o `objective` pedido.
+ * A lista pode ter mais Pokémon do que o time usa (6): o app escolhe quem entra. Com mais de 6 (ou no time do small)
+ * o critério é o pior time mais forte possível ("max-min"); no time do full com exatamente 6 vale o `objective` pedido.
+ * `combo` "small": monta o time do small combo (tanks com o dano do full, quem bate com o do small).
  */
-export function solve(mons: readonly Mon[], opts: { required: number; mode: Mode; objective?: Objective; runePct?: number }): SolveResult {
-  const { required, mode, objective = "equal", runePct = 0 } = opts;
+export function solve(mons: readonly Mon[], opts: { required: number; mode: Mode; objective?: Objective; runePct?: number; combo?: ComboKind }): SolveResult {
+  const { required, mode, objective = "equal", runePct = 0, combo = "full" } = opts;
   const { size: S, groups: K } = mode;
+  const roles = combo === "small";
   const req = round1(required);
   const pool = adjust(mons, runePct);
   const N = pool.length;
@@ -233,20 +346,20 @@ export function solve(mons: readonly Mon[], opts: { required: number; mode: Mode
 
   const lureCount = pool.filter((p) => p.lure).length;
   const rules = lureRules(lureCount, mode);
-  const dmg = pool.map((p) => p.dmg);
-  const lure = pool.map((p) => p.lure);
-  const effective: Objective = N > S * K ? "max-min" : objective;
+  const d = damagesOf(pool, roles);
+  // Lista maior que o time, ou time do small (onde a escolha de quem tanka muda muito o dano): sempre o pior time mais forte.
+  const effective: Objective = N > S * K || roles ? "max-min" : objective;
 
   let plan: Plan | null = null;
   let fallback: Fallback | null = null;
-  const cand = search(dmg, lure, mode, rules, req, effective);
+  const cand = search(d, mode, rules, req, effective);
   if (cand) {
-    const { teams, bench } = toPlanParts(pool, cand, rules.flex);
+    const { teams, bench } = toPlanParts(pool, cand, rules.flex, roles);
     plan = { teams, spread: cand.max - cand.min, minMargin: cand.min - req, bench };
   } else {
-    const fb = search(dmg, lure, mode, rules, null, "max-min");
+    const fb = search(d, mode, rules, null, "max-min");
     if (fb) {
-      const { teams, bench } = toPlanParts(pool, fb, rules.flex);
+      const { teams, bench } = toPlanParts(pool, fb, rules.flex, roles);
       fallback = { teams, worst: fb.min, spread: fb.max - fb.min, bench };
     }
   }
@@ -261,7 +374,8 @@ export function solve(mons: readonly Mon[], opts: { required: number; mode: Mode
     runePct,
     berryCount: chosen.filter((p) => p.berry).length,
     debuffCount: chosen.filter((p) => (p.debuff ?? 0) > 0).length,
-    flexLure: rules.flex,
+    flexLure: rules.flex && !roles,
+    roleMode: roles,
     poolSize: N,
   };
 }
@@ -270,8 +384,8 @@ export type HintTeam = { team: TeamPlan; missing: number; weakest: Mon | null };
 /** Quando nada fecha: a melhor divisão possível e quanto falta para o hazard 0. */
 export type Hint = { need: number; totalMissing: number; teams: HintTeam[]; bench: Mon[] };
 
-function buildHint(mons: readonly Mon[], mode: Mode, runePct: number): Hint | null {
-  const r = solve(mons, { required: 0, mode, objective: "max-min", runePct });
+function buildHint(mons: readonly Mon[], mode: Mode, runePct: number, combo: ComboKind): Hint | null {
+  const r = solve(mons, { required: 0, mode, objective: "max-min", runePct, combo });
   if (!r.ok || !r.plan) return null;
   const need = requiredDamage(0);
   const teams = r.plan.teams
@@ -298,19 +412,19 @@ export type ModeAnalysis = {
 
 export type Analysis = { countError: string | null; modes: ModeAnalysis[] };
 
-/** Roda todos os hazards nos dois modos (3x3 e 2x2x2) para a lista de Pokémon. */
-export function analyze(mons: readonly Mon[], runePct: number): Analysis {
+/** Roda todos os hazards nos dois modos (3x3 e 2x2x2) para a lista de Pokémon. `combo` "small" monta o time do small combo. */
+export function analyze(mons: readonly Mon[], runePct: number, combo: ComboKind = "full"): Analysis {
   const first = MODES[0]!;
   if (mons.length < first.size * first.groups) return { countError: minMonsMessage(first, mons.length), modes: [] };
 
+  const roles = combo === "small";
   const pool = adjust(mons, runePct);
-  const dmg = pool.map((p) => p.dmg);
-  const lure = pool.map((p) => p.lure);
+  const d = damagesOf(pool, roles);
   const lureCount = pool.filter((p) => p.lure).length;
 
   const modes = MODES.map<ModeAnalysis>((mode) => {
     // Uma busca só dá o melhor "pior time" possível; cada hazard fecha se o dano exigido cabe nele.
-    const top = search(dmg, lure, mode, lureRules(lureCount, mode), null, "max-min");
+    const top = search(d, mode, lureRules(lureCount, mode), null, "max-min");
     const ok: Record<number, boolean | null> = {};
     let best: number | null = null;
     for (const h of HAZARDS) {
@@ -320,10 +434,10 @@ export function analyze(mons: readonly Mon[], runePct: number): Analysis {
     }
     let result: SolveOk | null = null;
     if (best !== null) {
-      const r = solve(mons, { required: requiredDamage(best), mode, runePct });
+      const r = solve(mons, { required: requiredDamage(best), mode, runePct, combo });
       result = r.ok ? r : null;
     }
-    return { mode, error: null, ok, best, result, hint: best === null ? buildHint(mons, mode, runePct) : null };
+    return { mode, error: null, ok, best, result, hint: best === null ? buildHint(mons, mode, runePct, combo) : null };
   });
   return { countError: null, modes };
 }

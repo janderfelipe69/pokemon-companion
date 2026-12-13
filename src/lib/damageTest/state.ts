@@ -144,27 +144,23 @@ export function commitLogs(state: DamageState, at: number): DamageState {
   return { ...state, teams, logs: [...state.logs, ...added].slice(-MAX_LOGS) };
 }
 
-/** Qual dano usar na conta: o do full combo ou o do small combo (sem a skill mais longa). */
-export type Combo = "full" | "small";
-
 /**
- * Slots que já têm Pokémon e dano full: prontos para o cálculo.
- * No small combo, quem não tem o dano small preenchido entra com o dano do full (nem todo Pokémon perde skill).
+ * Slots que já têm Pokémon e dano full: prontos para o cálculo. O dano do small combo vai junto (se foi informado):
+ * no time do small, quem tanka usa o full e quem bate usa o small (ou o full, se não tem small).
  */
-export function toMons(slots: readonly Slot[], nameOf: (s: Slot) => string, combo: Combo = "full"): Mon[] {
+export function toMons(slots: readonly Slot[], nameOf: (s: Slot) => string): Mon[] {
   return slots.flatMap((s) => {
     const name = nameOf(s).trim();
-    const full = parseDmg(s.dmg);
-    if (!name || full <= 0) return [];
+    const dmg = parseDmg(s.dmg);
+    if (!name || dmg <= 0) return [];
     const small = parseDmg(s.small);
-    const dmg = combo === "small" && small > 0 ? small : full;
-    return [{ id: s.id, name, dmg, lure: s.lure, berry: s.berry, debuff: s.debuff }];
+    return [{ id: s.id, name, dmg, small: small > 0 ? small : undefined, lure: s.lure, berry: s.berry, debuff: s.debuff }];
   });
 }
 
 /**
- * Dá para montar o time do small combo? Basta alguém ter o dano small: os outros entram com o dano do full
- * (`usingFull` lista quem ficou assim). Se ninguém tem small, o resultado seria igual ao do full: `empty`.
+ * Dá para montar o time do small combo? Basta alguém ter o dano small: quem bate sem small usa o dano do full
+ * (`usingFull` lista quem não tem small). Se ninguém tem small, o resultado seria igual ao do full: `empty`.
  */
 export type SmallStatus = { kind: "ok"; usingFull: string[] } | { kind: "empty" };
 

@@ -70,6 +70,11 @@ function TeamCard({ index, total, required, members, lookup }: { index: number; 
                 <Cherry className="size-3" aria-hidden /> berry
               </span>
             )}
+            {!m.lure && m.combo && (
+              <span className={`${chip} ${m.combo === "small" ? "border-teal/40 text-teal" : "border-line text-muted"}`} title={m.combo === "small" ? "Bate com o dano do small combo" : "Sem small preenchido: usa o dano do full"}>
+                {m.combo}
+              </span>
+            )}
             {(m.debuff ?? 0) > 0 && (
               <span className={`${chip} border-red-400/40 text-red-400`} title={`Debuff: -${fmtNum(m.debuff ?? 0)}% de dano`}>
                 -{fmtNum(m.debuff ?? 0)}%
@@ -150,7 +155,7 @@ function ComboTile({ combo, analysis, small, selected, onSelect }: { combo: (typ
         })}
         {small?.kind === "ok" && small.usingFull.length > 0 && (
           <li className="pt-1 text-xs text-muted">
-            {small.usingFull.length} {small.usingFull.length === 1 ? "pokémon sem small usa" : "pokémons sem small usam"} o dano do full
+            Tank no full, quem bate no small{small.usingFull.length > 0 ? ` · ${small.usingFull.length} sem small` : ""}
           </li>
         )}
       </ul>
@@ -178,15 +183,26 @@ function ComboTile({ combo, analysis, small, selected, onSelect }: { combo: (typ
 
 // ---------- detalhe de um modo ----------
 
-/** Avisa quem, dentro do time escolhido, está com o dano do full porque não tem small preenchido. */
-function FullInSmallNote({ mode, usingFull }: { mode: ModeAnalysis; usingFull: string[] }) {
-  const inTeam = new Set(mode.result?.plan?.teams.flatMap((t) => t.members.map((m) => m.name)) ?? []);
-  const names = usingFull.filter((n) => inTeam.has(n));
-  if (names.length === 0) return null;
+/** Explica o time do small combo: quem tanka usa o full, quem bate usa o small (e quem bate sem small usa o full). */
+function SmallRolesNote({ mode, usingFull }: { mode: ModeAnalysis; usingFull: string[] }) {
+  const plan = mode.result?.plan;
+  const hitters = new Set(plan?.teams.flatMap((t) => t.members.filter((m) => !m.lure).map((m) => m.name)) ?? []);
+  const fallback = usingFull.filter((n) => hitters.has(n));
+  const noLures = (mode.result?.lureCount ?? 0) === 0;
   return (
-    <p className="rounded-lg border border-line bg-raised px-4 py-2.5 text-sm text-muted">
-      Sem small combo preenchido, entraram com o dano do <b className="text-fg">full</b>: <b className="text-fg">{names.join(", ")}</b>.
-    </p>
+    <div className="space-y-1 rounded-lg border border-line bg-raised px-4 py-2.5 text-sm text-muted">
+      <p>
+        No time do <b className="text-fg">Small combo</b>, quem tanka (marcado como <b className="text-fg">lure</b>) usa o dano do <b className="text-fg">full</b> e quem bate usa o dano do{" "}
+        <b className="text-fg">small</b>. O app escolhe quem tanka e quem bate entre os da lista, e esse time pode ser diferente do time do full. Pokémon marcado como lure e sem small preenchido só
+        entra tankando.
+      </p>
+      {noLures && <p>Nenhum pokémon está marcado como lure, então todos entram batendo com o dano do small.</p>}
+      {fallback.length > 0 && (
+        <p>
+          Sem small preenchido, batem com o dano do <b className="text-fg">full</b>: <b className="text-fg">{fallback.join(", ")}</b>.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -396,8 +412,8 @@ export function RotationResults({ result, lookup, initialCombo = "full", initial
         <Card className="flex items-start gap-3 border-gold/40 bg-gold/5">
           <TriangleAlert className="mt-0.5 size-5 shrink-0 text-gold" aria-hidden />
           <p className="text-sm">
-            Preencha o dano do <b>Small combo</b> (sem a skill mais longa) de pelo menos um pokémon, na coluna <b>Small combo (k)</b>, e clique em <b>Montar rotação</b>. Quem ficar sem
-            small usa o dano do full. O time do small combo aparece aqui.
+            Preencha o dano do <b>Small combo</b> (sem a skill mais longa) de pelo menos um pokémon, na coluna <b>Small combo (k)</b>, e clique em <b>Montar rotação</b>. Marque como lure
+            quem tanka (esse usa o dano do full). O time do small combo aparece aqui.
           </p>
         </Card>
       ) : analysis.countError ? (
@@ -426,7 +442,7 @@ export function RotationResults({ result, lookup, initialCombo = "full", initial
                 );
               })}
             </div>
-            {combo === "small" && small.kind === "ok" && <FullInSmallNote mode={mode} usingFull={small.usingFull} />}
+            {combo === "small" && small.kind === "ok" && <SmallRolesNote mode={mode} usingFull={small.usingFull} />}
             <ModeDetail m={mode} comboLabel={comboMeta.label} lookup={lookup} />
             <AllHazards modes={analysis.modes} highlight={mode.best} />
           </>
