@@ -94,7 +94,8 @@ const cmp = (x: number, y: number) => (Math.abs(x - y) < EPS ? 0 : x - y);
 export const minMonsMessage = (mode: Mode, n: number) =>
   `O modo ${mode.label} usa ${mode.size * mode.groups} pokémons: coloque pelo menos ${mode.size * mode.groups} na lista, com o dano preenchido (você tem ${n}).`;
 
-type Candidate = { groups: number[][]; min: number; max: number };
+/** `sorted`: o total de cada time, do menor para o maior. */
+type Candidate = { groups: number[][]; min: number; max: number; sorted: number[] };
 type LureRules = { any: boolean; min: number; max: number; flex: boolean };
 
 /**
@@ -113,7 +114,9 @@ function lureRules(lureCount: number, mode: Mode): LureRules {
 /**
  * Procura a melhor forma de escolher `size × groups` Pokémon da lista e dividi-los em times.
  *  - `req` = dano que cada time precisa fazer (null = sem exigência: devolve a divisão cujo pior time faz mais).
- *  - `objective` "equal": times o mais parecidos possível; "max-min": o pior time o mais forte possível.
+ *  - `objective` "equal": times o mais parecidos possível; "max-min": o pior time o mais forte possível e, em caso de
+ *    empate, o segundo pior time o mais forte possível, e assim por diante (nunca deixa de fora um Pokémon mais forte
+ *    só para equilibrar os times).
  * Cada divisão é vista uma vez só (a ordem dos times não importa) e a busca corta os ramos que não podem ganhar.
  */
 function search(dmg: readonly number[], lure: readonly boolean[], mode: Mode, rules: LureRules, req: number | null, objective: Objective): Candidate | null {
@@ -124,12 +127,22 @@ function search(dmg: readonly number[], lure: readonly boolean[], mode: Mode, ru
   const totals: number[] = new Array(K).fill(0);
   let best: Candidate | null = null;
 
-  const isBetter = (min: number, max: number, cur: Candidate): boolean => {
-    const keys: [number, number][] =
-      objective === "max-min"
-        ? [[cur.min, min], [max - min, cur.max - cur.min]] // pior time mais forte; depois, times mais parecidos
-        : [[max - min, cur.max - cur.min], [cur.min, min]]; // times mais parecidos; depois, pior time mais forte
-    for (const [x, y] of keys) {
+  const isBetter = (min: number, max: number, sum: number, cur: Candidate): boolean => {
+    if (objective === "max-min") {
+      const c = cmp(cur.min, min);
+      if (c) return c < 0; // pior time mais forte
+      // Empate no pior time: vale o que tem os outros times mais fortes (o time todo faz mais dano).
+      // Com 2 times o outro é o `max`; com 3, o do meio sai da soma (sem ordenar nada a cada divisão).
+      if (K === 3) {
+        const d = cmp(cur.sorted[1]!, sum - min - max);
+        if (d) return d < 0;
+      }
+      const d = cmp(cur.max, max);
+      if (d) return d < 0;
+      return false;
+    }
+    // "equal": times mais parecidos; depois, pior time mais forte
+    for (const [x, y] of [[max - min, cur.max - cur.min], [cur.min, min]] as [number, number][]) {
       const c = cmp(x, y);
       if (c) return c < 0;
     }
@@ -145,12 +158,14 @@ function search(dmg: readonly number[], lure: readonly boolean[], mode: Mode, ru
   const leaf = () => {
     let min = Infinity;
     let max = -Infinity;
+    let sum = 0;
     for (const t of totals) {
       if (t < min) min = t;
       if (t > max) max = t;
+      sum += t;
     }
     if (req !== null && min < req - EPS) return;
-    if (!best || isBetter(min, max, best)) best = { groups: groups.map((g) => g.slice()), min, max };
+    if (!best || isBetter(min, max, sum, best)) best = { groups: groups.map((g) => g.slice()), min, max, sorted: totals.slice().sort((x, y) => x - y) };
   };
 
   const pickGroup = (g: number, prevFirst: number) => {
