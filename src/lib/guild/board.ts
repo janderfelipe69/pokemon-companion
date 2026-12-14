@@ -1,5 +1,6 @@
 import type { GuildExport } from "./types";
 import { computeBank, donationPointsOf, type BankInfo, type BankSource } from "./bank";
+import { daysBetween, nameKey } from "./names";
 import { GUILD_RULES } from "./rules";
 
 export { GUILD_RULES };
@@ -27,6 +28,10 @@ export type BoardRow = {
   bank: number;
   /** Pontos do mês: semanas fechadas + semana em curso. */
   monthTotal: number;
+  /** Dia em que entrou na guilda ("AAAA-MM-DD"), se se sabe. */
+  joinedAt: string | null;
+  /** Entrou há poucos dias (`GUILD_RULES.newMemberDays`): aparece com outra cor. */
+  isNew: boolean;
   /** Semana abaixo da meta, mas o banco cobre o que falta (banco + total >= meta). */
   covered: boolean;
   pct: number;
@@ -93,8 +98,9 @@ export function parseExportedAt(text: string): Date | null {
 /**
  * `previous` é a exportação logo anterior (variação de nível e quem entrou/saiu).
  * `history` são todas as exportações conhecidas: delas sai o banco de pontos do mês.
+ * `joinedDates` = dia de entrada de cada membro (chave: `nameKey` do nick): quem entrou há pouco aparece como novato.
  */
-export function computeBoard(current: GuildExport, previous: GuildExport | null = null, history: BankSource[] = []): Board {
+export function computeBoard(current: GuildExport, previous: GuildExport | null = null, history: BankSource[] = [], joinedDates: Record<string, string> = {}): Board {
   const { goal, dailyWeekMax, riskThreshold } = GUILD_RULES;
   // Dias offline são contados a partir do momento da exportação (e não de "agora"),
   // para que uma exportação antiga continue mostrando os mesmos números.
@@ -108,6 +114,9 @@ export function computeBoard(current: GuildExport, previous: GuildExport | null 
     const rank = RANK_LABELS[m.rank.toLowerCase()] ?? m.rank;
     const donations = donationPoints(m.contribution);
     const total = m.points + donations;
+    const joinedAt = joinedDates[nameKey(m.name)] ?? null;
+    const age = joinedAt ? daysBetween(joinedAt, current.exportedAt.slice(0, 10)) : null;
+    const isNew = age !== null && age >= 0 && age < GUILD_RULES.newMemberDays;
     const memberBank = bankInfo?.byMember.get(m.name);
     const bank = memberBank?.bank ?? 0;
     const monthTotal = (memberBank?.closedTotal ?? 0) + total;
@@ -131,6 +140,8 @@ export function computeBoard(current: GuildExport, previous: GuildExport | null 
       contribution: m.contribution,
       donations,
       total,
+      joinedAt,
+      isNew,
       bank,
       monthTotal,
       covered,

@@ -112,8 +112,12 @@ export function MemberHistoryDialog({ name, board, history, onClose }: Props) {
           <header className="pr-10">
             <h2 className="text-xl font-semibold tracking-tight">{name}</h2>
             {row && (
-              <p className="mt-0.5 text-sm text-muted">
-                {row.rank} · Nível {row.level}
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+                <span>
+                  {row.rank} · Nível {row.level}
+                </span>
+                {row.joinedAt && <span>· Entrou em {`${row.joinedAt.slice(8, 10)}/${row.joinedAt.slice(5, 7)}/${row.joinedAt.slice(0, 4)}`}</span>}
+                {row.isNew && <Badge tone="gold">Novato</Badge>}
               </p>
             )}
           </header>

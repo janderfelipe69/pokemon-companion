@@ -320,10 +320,11 @@ export function drawBoard(ctx: Ctx, board: Board, emblem: CanvasImageSource | nu
   // ---- legenda ----
   const ly = tilesY + tilesH + 18;
   const legend: [string, string][] = [
+    [VIOLET, "Novato"],
     [RISK, "Meta não batida"],
     [TEAL, "Meta batida"],
     [AMBER, "Banco cobre"],
-    [GOLD_BRIGHT, `${R.dailyWeekMax} pts de diárias = destaque`],
+    [GOLD_BRIGHT, `${R.dailyWeekMax} pts de diárias`],
   ];
   let lx = margin;
   for (const [color, label] of legend) {
@@ -387,11 +388,16 @@ export function drawBoard(ctx: Ctx, board: Board, emblem: CanvasImageSource | nu
 
       // status, nome, nível, dias offline
       p.circle(x0 + 20, cy, 6, r.status === "online" ? GREEN_DOT : GRAY_DOT);
-      const nameColor = max ? GOLD_BRIGHT : r.atRisk ? RISK : TEXT_PRIMARY;
+      const nameColor = max ? GOLD_BRIGHT : r.isNew ? VIOLET : r.atRisk ? RISK : TEXT_PRIMARY;
       const nameTxt = p.fit(r.name, 17, 246 - (max ? 24 : 0), true);
       p.text(xName, cy - 20, nameTxt, 17, nameColor, true);
       if (max) p.text(xName + p.width(nameTxt, 17, true) + 6, cy - 20, "★", 17, GOLD_BRIGHT, true);
-      if (mine) p.text(xName + p.width(nameTxt, 17, true) + (max ? 28 : 8), cy - 17, "você", 12, BLUE, true);
+      let tagX = xName + p.width(nameTxt, 17, true) + (max ? 28 : 8);
+      if (r.isNew) {
+        p.text(tagX, cy - 17, "novo", 12, VIOLET, true);
+        tagX += p.width("novo", 12, true) + 8;
+      }
+      if (mine) p.text(tagX, cy - 17, "você", 12, BLUE, true);
       const lvl = `Nível ${r.level}`;
       p.text(xName, cy + 2, lvl, 13, TEXT_MUTED);
       let subX = xName + p.width(lvl, 13);

@@ -10,6 +10,8 @@ export const GUILD_RULES = {
   donationWeekPts: 44,
   /** Cada 300 de doação (saldo) vale 1 ponto. */
   balancePerPoint: 300,
+  /** Quantos dias um membro novo aparece com outra cor no quadro (contando o dia em que entrou). */
+  newMemberDays: 5,
   /** Abaixo disso (% da meta) o membro aparece "em risco" (se o banco não cobrir). */
   riskThreshold: 50,
 } as const;

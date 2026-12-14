@@ -2,13 +2,14 @@
 
 import { useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Clipboard, Download, FolderInput, Trash2, Undo2, Upload } from "lucide-react";
+import { Check, Clipboard, Download, FolderInput, Trash2, Undo2, Upload, Users } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { GuildBankPanel } from "@/components/guild/GuildBankPanel";
 import { GuildBoardCanvas } from "@/components/guild/GuildBoardCanvas";
 import { MemberHistoryDialog } from "@/components/guild/MemberHistoryDialog";
 import { computeBoard, parseExportedAt } from "@/lib/guild/board";
+import { describeRoster, type RosterSync } from "@/lib/guild/rosterLogic";
 import { parseGuildExport } from "@/lib/guild/parse";
 import type { GuildExport, GuildFileInfo } from "@/lib/guild/types";
 
@@ -23,6 +24,8 @@ type Props = {
   files: GuildFileInfo[];
   /** Todas as exportações da pasta (das quais sai o banco de pontos do mês). */
   history: GuildExport[];
+  /** Dia de entrada de cada membro (para destacar os novatos). */
+  joined: Record<string, string>;
   /** Só quem está logado na Administração pode gravar na pasta. */
   canSave: boolean;
 };
@@ -40,7 +43,7 @@ function fileSlug(guild: string): string {
   return guild.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "guilda";
 }
 
-export function GuildBoard({ current, previous, currentFile, files, history, canSave }: Props) {
+export function GuildBoard({ current, previous, currentFile, files, history, joined, canSave }: Props) {
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -50,7 +53,7 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
   const currentSource = files.find((f) => f.file === currentFile)?.source ?? "pasta";
 
   const active = local?.data ?? current;
-  const board = useMemo(() => (active ? computeBoard(active, local ? null : previous, history) : null), [active, previous, local, history]);
+  const board = useMemo(() => (active ? computeBoard(active, local ? null : previous, history, joined) : null), [active, previous, local, history, joined]);
 
   function toBlob(): Promise<Blob | null> {
     return new Promise((resolve) => {
@@ -103,6 +106,7 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
         status?: "saved" | "same" | "kept_newer";
         replaced?: number;
         keptAt?: string;
+        roster?: RosterSync | null;
         error?: string;
       };
       if (!response.ok) {
@@ -119,7 +123,9 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
       } else {
         const replaced = result.replaced ?? 0;
         const where = result.storage === "pasta" ? "Salvo na pasta data/guild (para valer no site publicado, envie o arquivo pelo git)." : "Salvo.";
-        setMessage({ tone: "ok", text: replaced > 0 ? `${where} Trocou ${replaced === 1 ? "a exportação anterior" : `as ${replaced} exportações anteriores`} desse dia.` : where });
+        const base = replaced > 0 ? `${where} Trocou ${replaced === 1 ? "a exportação anterior" : `as ${replaced} exportações anteriores`} desse dia.` : where;
+        const roster = result.roster ? describeRoster(result.roster) : "";
+        setMessage({ tone: "ok", text: roster ? `${base} ${roster}` : base });
       }
       // Volta para a exportação mais recente: é onde o banco de pontos já aparece somado.
       router.push("/quadro-guilda");
@@ -157,6 +163,26 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
 
   function handleSave() {
     if (local) void saveExport(local.data, local.name);
+  }
+
+  /** Deixa os logins iguais à exportação mais recente: quem entrou ganha login, quem saiu perde. */
+  async function handleSync() {
+    setSaving(true);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/admin/guild/roster", { method: "POST" });
+      const result = (await response.json()) as { ok?: boolean; roster?: RosterSync; error?: string };
+      if (!response.ok || !result.roster) {
+        setMessage({ tone: "error", text: result.error ?? "Não foi possível sincronizar os logins." });
+        return;
+      }
+      setMessage({ tone: "ok", text: describeRoster(result.roster) || "Os logins já estavam iguais à última exportação." });
+      router.refresh();
+    } catch {
+      setMessage({ tone: "error", text: "Falha de conexão. Tente de novo." });
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleDelete() {
@@ -224,6 +250,11 @@ export function GuildBoard({ current, previous, currentFile, files, history, can
             <Upload className="size-4" aria-hidden /> {saving ? "Salvando…" : "Enviar JSON"}
             <input type="file" accept="application/json,.json" onChange={handleUpload} className="sr-only" />
           </label>
+          {!local && canSave && (
+            <button type="button" onClick={handleSync} disabled={saving} className={buttonClass} title="Quem entrou na guilda ganha login e quem saiu perde">
+              <Users className="size-4" aria-hidden /> Sincronizar logins
+            </button>
+          )}
           {!local && canSave && currentSource === "banco" && (
             <button type="button" onClick={handleDelete} disabled={saving} className={buttonClass}>
               <Trash2 className="size-4" aria-hidden /> Apagar do banco

@@ -5,6 +5,7 @@ import { AdminLogin } from "@/components/admin/AdminLogin";
 import { GuildBoard } from "@/components/guild/GuildBoard";
 import { isAdminAuthenticated } from "@/lib/auth/session";
 import { loadGuildFolder } from "@/lib/guild/files";
+import { loadJoinDates } from "@/lib/guild/roster";
 
 export const metadata = { title: "Guilda | Pokémon Companion", robots: { index: false, follow: false } };
 
@@ -23,7 +24,7 @@ export default async function GuildPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const wanted = Array.isArray(params.arquivo) ? params.arquivo[0] : params.arquivo;
 
-  const { exports, skipped } = await loadGuildFolder();
+  const [{ exports, skipped }, joined] = await Promise.all([loadGuildFolder(), loadJoinDates()]);
   const canSave = true; // já validado acima: só o admin chega até aqui
 
   // O nome pedido na URL só vale se for um dos arquivos da pasta (nunca vira caminho de disco).
@@ -59,6 +60,7 @@ export default async function GuildPage({ searchParams }: PageProps) {
         currentFile={current?.file ?? null}
         files={exports.map(({ file, guild, exportedAt, source }) => ({ file, guild, exportedAt, source }))}
         history={exports.map((e) => e.data)}
+        joined={joined}
         canSave={canSave}
       />
     </>

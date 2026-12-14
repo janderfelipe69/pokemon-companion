@@ -1,10 +1,28 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/auth/session";
 import { deleteDbExport, ExportStoreError, saveDbExport } from "@/lib/guild/exportsDb";
-import { guildFileName, saveGuildExport } from "@/lib/guild/files";
+import { guildFileName, loadGuildFolder, saveGuildExport } from "@/lib/guild/files";
 import { parseGuildExport } from "@/lib/guild/parse";
+import { syncRoster } from "@/lib/guild/roster";
+import type { RosterSync } from "@/lib/guild/rosterLogic";
 
 export const runtime = "nodejs";
+
+/**
+ * Depois de salvar, se esta é a exportação mais nova, deixa os logins iguais a ela: quem entrou ganha login e quem saiu perde.
+ * Uma exportação antiga (retroativa) não mexe nos logins. Qualquer falha aqui NÃO impede o salvamento.
+ */
+async function syncAfterSave(guild: string, exportedAt: string): Promise<RosterSync | null> {
+  try {
+    const { exports } = await loadGuildFolder();
+    const newest = exports[0];
+    if (!newest || newest.guild !== guild || newest.exportedAt !== exportedAt) return null;
+    return await syncRoster(exports);
+  } catch (e) {
+    console.error("[roster] falhou depois de salvar:", e);
+    return null;
+  }
+}
 
 const EXPORTED_AT_RE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
@@ -44,7 +62,8 @@ export async function POST(request: Request) {
   let dbError: ExportStoreError | null = null;
   try {
     const result = await saveDbExport(data);
-    return NextResponse.json({ ok: true, storage: "banco", file: guildFileName(data), ...result });
+    const roster = result.status === "kept_newer" ? null : await syncAfterSave(data.guild, data.exportedAt);
+    return NextResponse.json({ ok: true, storage: "banco", file: guildFileName(data), ...result, roster });
   } catch (e) {
     if (!(e instanceof ExportStoreError)) {
       return NextResponse.json({ error: "Não foi possível salvar a exportação." }, { status: 500 });
@@ -56,7 +75,7 @@ export async function POST(request: Request) {
   // 2) pasta data/guild (só funciona onde o disco é gravável, como no seu computador)
   try {
     const file = await saveGuildExport(data);
-    return NextResponse.json({ ok: true, storage: "pasta", file, status: "saved", replaced: 0 });
+    return NextResponse.json({ ok: true, storage: "pasta", file, status: "saved", replaced: 0, roster: await syncAfterSave(data.guild, data.exportedAt) });
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "EEXIST") {
       return NextResponse.json({ ok: true, storage: "pasta", file: guildFileName(data), status: "same" });

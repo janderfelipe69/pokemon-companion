@@ -18,6 +18,8 @@ type Props = {
   previous: GuildExport | null;
   /** Dados mínimos de todas as exportações (de onde saem o banco e o histórico). */
   history: BankSource[];
+  /** Dia de entrada de cada membro (para destacar os novatos). */
+  joined: Record<string, string>;
   /** Quem está logado: a linha dessa pessoa fica destacada. */
   memberName: string;
 };
@@ -34,10 +36,10 @@ function formatDate(exportedAt: string): string {
 }
 
 /** O quadro só para olhar (membros): sempre a última atualização; clicar no nome abre o histórico. */
-export function GuildBoardReadOnly({ current, previous, history, memberName }: Props) {
+export function GuildBoardReadOnly({ current, previous, history, joined, memberName }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const board = useMemo(() => (current ? computeBoard(current, previous, history) : null), [current, previous, history]);
+  const board = useMemo(() => (current ? computeBoard(current, previous, history, joined) : null), [current, previous, history, joined]);
   const image = useBoardImage(canvasRef, current?.guild ?? "guilda", current?.exportedAt ?? "");
 
   if (!current || !board) {

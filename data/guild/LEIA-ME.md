@@ -66,3 +66,21 @@ Se voltar no mesmo mês, começa do zero.
   (diárias, doações, total, saldo e banco acumulado) e, recolhidos, os meses anteriores com o resultado final de cada um.
   O mesmo clique funciona no quadro do admin.
 - Para os membros só vão nome, pontos e doações das exportações antigas (o histórico é calculado no navegador).
+
+## Logins automáticos e novatos
+
+Ao **salvar uma exportação que é a mais nova**, o app deixa os logins da área da guilda iguais a ela:
+
+- **Quem entrou** (nick novo na exportação) ganha login na hora: o login é o nick e a senha é a senha dos membros
+  (`1`, a não ser que exista `GUILD_MEMBER_PASSWORD` na Vercel). A data de entrada é guardada.
+- **Quem saiu** (nick que sumiu da exportação) perde o login. O que ele tinha em boosts, trocas e medalhas sai junto.
+- Salvar uma exportação **antiga** (retroativa) não mexe nos logins.
+- **Trava de segurança:** se sumirem mais de 5 nicks de uma vez, ou a exportação tiver menos de 10 membros,
+  ninguém é removido (provavelmente o arquivo veio incompleto). Aparece um aviso e dá para remover pela Administração.
+- O botão **Sincronizar logins** (em `/quadro-guilda`) faz isso com a última exportação, sem precisar enviar nada.
+  Use depois de publicar esta versão, para pegar quem entrou antes.
+
+**Novatos:** quem entrou há menos de 5 dias aparece com o nome em roxo e a etiqueta "novo" (depois volta ao normal).
+A data de entrada também aparece na janela do histórico da pessoa. Para guardar as datas, rode
+`supabase/migrations/0027_guild_members_joined_at.sql` no Supabase (sem ela, só o destaque de novato deixa de funcionar).
+Quem já estava na guilda antes do primeiro registro fica sem data (não aparece como novato).

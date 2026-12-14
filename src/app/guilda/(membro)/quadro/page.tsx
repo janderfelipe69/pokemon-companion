@@ -4,6 +4,7 @@ import { GuildBoardReadOnly } from "@/components/guild/GuildBoardReadOnly";
 import type { BankSource } from "@/lib/guild/bank";
 import { getCurrentMember } from "@/lib/guild/currentMember";
 import { loadGuildFolder } from "@/lib/guild/files";
+import { loadJoinDates } from "@/lib/guild/roster";
 
 export const metadata = { title: "Quadro da guilda | Pokémon Companion", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export default async function MemberGuildBoardPage() {
   const member = await getCurrentMember();
   if (!member) return null;
 
-  const { exports } = await loadGuildFolder();
+  const [{ exports }, joined] = await Promise.all([loadGuildFolder(), loadJoinDates()]);
   const current = exports[0]?.data ?? null;
   const previous = exports[1]?.data ?? null;
 
@@ -35,7 +36,7 @@ export default async function MemberGuildBoardPage() {
         description="Pontos da semana, banco do mês e o histórico de cada membro."
         badge={current ? <Badge tone="teal">{current.guild}</Badge> : undefined}
       />
-      <GuildBoardReadOnly current={current} previous={previous} history={history} memberName={member.name} />
+      <GuildBoardReadOnly current={current} previous={previous} history={history} joined={joined} memberName={member.name} />
     </div>
   );
 }
