@@ -378,6 +378,12 @@ export function drawBoard(ctx: Ctx, board: Board, emblem: CanvasImageSource | nu
         grad.addColorStop(0, rgb(104, 80, 22));
         grad.addColorStop(1, rgb(32, 42, 66));
         p.rrect(x0, y, contentW, cardH, 10, grad, GOLD_BRIGHT);
+      } else if (r.isNew) {
+        // Novato: cartão roxo (igual ao dourado de quem faz 168 pontos), para dar para ver de longe.
+        const grad = ctx.createLinearGradient(x0, 0, W - margin, 0);
+        grad.addColorStop(0, rgb(78, 56, 140));
+        grad.addColorStop(1, rgb(30, 42, 74));
+        p.rrect(x0, y, contentW, cardH, 10, grad, VIOLET, 2);
       } else {
         p.rrect(x0, y, contentW, cardH, 10, CARD, r.atRisk ? rgb(120, 60, 66) : PANEL_LINE);
       }
@@ -406,7 +412,12 @@ export function drawBoard(ctx: Ctx, board: Board, emblem: CanvasImageSource | nu
         p.text(subX, cy + 2, deltaTxt, 13, r.levelDelta > 0 ? TEAL : RISK);
         subX += p.width(deltaTxt, 13);
       }
-      if (r.daysOffline !== null) p.text(subX, cy + 2, `  ·  há ${r.daysOffline}d`, 13, TEXT_MUTED);
+      if (r.daysOffline !== null) {
+        const offTxt = `  ·  há ${r.daysOffline}d`;
+        p.text(subX, cy + 2, offTxt, 13, TEXT_MUTED);
+        subX += p.width(offTxt, 13);
+      }
+      if (r.isNew && r.joinedAt) p.text(subX, cy + 2, `  ·  entrou ${r.joinedAt.slice(8, 10)}/${r.joinedAt.slice(5, 7)}`, 13, VIOLET, true);
 
       // pontos | doações | total
       p.textRight(endPts - 6, cy - 10, String(r.points), 17, max ? GOLD_BRIGHT : TEXT_SECOND, max);

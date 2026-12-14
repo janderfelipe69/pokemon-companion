@@ -80,7 +80,9 @@ Ao **salvar uma exportação que é a mais nova**, o app deixa os logins da áre
 - O botão **Sincronizar logins** (em `/quadro-guilda`) faz isso com a última exportação, sem precisar enviar nada.
   Use depois de publicar esta versão, para pegar quem entrou antes.
 
-**Novatos:** quem entrou há menos de 5 dias aparece com o nome em roxo e a etiqueta "novo" (depois volta ao normal).
-A data de entrada também aparece na janela do histórico da pessoa. Para guardar as datas, rode
-`supabase/migrations/0027_guild_members_joined_at.sql` no Supabase (sem ela, só o destaque de novato deixa de funcionar).
-Quem já estava na guilda antes do primeiro registro fica sem data (não aparece como novato).
+**Novatos:** quem entrou há menos de 5 dias aparece com o **cartão roxo**, o nome em roxo, a etiqueta "novo" e
+"entrou dd/mm" (no quadro dos membros, no do admin e na tabela do admin). Depois disso volta ao normal.
+A data de entrada vem do banco (coluna criada em `supabase/migrations/0027_guild_members_joined_at.sql`) e, quando não há
+data guardada, o app descobre pelo histórico: o dia da primeira exportação em que o nick apareceu. Por isso o destaque
+funciona mesmo sem a migration, desde que haja exportações anteriores sem a pessoa. Quem já estava na primeira exportação
+guardada fica sem data (não aparece como novato). A data também aparece na janela do histórico da pessoa.

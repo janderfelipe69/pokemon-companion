@@ -74,9 +74,17 @@ export function GuildBankPanel({ board }: { board: Board }) {
             {rows.map((r) => {
               const st = statusOf(r);
               return (
-                <tr key={r.name} className="border-b border-line/60">
+                <tr key={r.name} className={`border-b border-line/60 ${r.isNew ? "bg-violet-400/5" : ""}`}>
                   <td className="py-2 pr-3">
-                    <span className="font-medium">{r.name}</span>
+                    <span className={`font-medium ${r.isNew ? "text-violet-300" : ""}`}>{r.name}</span>
+                    {r.isNew && (
+                      <span
+                        className="ml-2 rounded-full border border-violet-400/50 bg-violet-400/15 px-2 py-0.5 text-xs font-medium text-violet-300"
+                        title={r.joinedAt ? `Entrou em ${r.joinedAt.slice(8, 10)}/${r.joinedAt.slice(5, 7)}/${r.joinedAt.slice(0, 4)}` : "Entrou há pouco"}
+                      >
+                        novo{r.joinedAt ? ` · ${r.joinedAt.slice(8, 10)}/${r.joinedAt.slice(5, 7)}` : ""}
+                      </span>
+                    )}
                     <span className="ml-2 text-xs text-muted">{r.rank}</span>
                   </td>
                   {weeks.map((w) => {

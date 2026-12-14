@@ -1,5 +1,6 @@
 import type { GuildExport } from "./types";
 import { computeBank, donationPointsOf, type BankInfo, type BankSource } from "./bank";
+import { joinDateOf } from "./joinDate";
 import { daysBetween, nameKey } from "./names";
 import { GUILD_RULES } from "./rules";
 
@@ -98,7 +99,9 @@ export function parseExportedAt(text: string): Date | null {
 /**
  * `previous` é a exportação logo anterior (variação de nível e quem entrou/saiu).
  * `history` são todas as exportações conhecidas: delas sai o banco de pontos do mês.
- * `joinedDates` = dia de entrada de cada membro (chave: `nameKey` do nick): quem entrou há pouco aparece como novato.
+ * `joinedDates` = dia de entrada de cada membro (chave: `nameKey` do nick) guardado no banco. Quem não tem data guardada
+ * tem a entrada descoberta pelo histórico: o dia da primeira exportação em que apareceu (se não estava na primeira de todas).
+ * Quem entrou há pouco (`GUILD_RULES.newMemberDays`) aparece como novato.
  */
 export function computeBoard(current: GuildExport, previous: GuildExport | null = null, history: BankSource[] = [], joinedDates: Record<string, string> = {}): Board {
   const { goal, dailyWeekMax, riskThreshold } = GUILD_RULES;
@@ -107,6 +110,11 @@ export function computeBoard(current: GuildExport, previous: GuildExport | null 
   const reference = parseExportedAt(current.exportedAt) ?? new Date();
 
   const bankInfo = computeBank(current, history);
+  // Histórico em ordem (mais antiga primeiro) até a exportação mostrada, para descobrir quando cada um apareceu.
+  const seen: BankSource[] = [
+    ...history.filter((e) => e.guild === current.guild && e.exportedAt < current.exportedAt),
+    { guild: current.guild, exportedAt: current.exportedAt, members: current.members },
+  ].sort((a, b) => (a.exportedAt < b.exportedAt ? -1 : 1));
   const prevByName = new Map((previous?.members ?? []).map((m) => [m.name, m]));
   const currentNames = new Set(current.members.map((m) => m.name));
 
@@ -114,7 +122,7 @@ export function computeBoard(current: GuildExport, previous: GuildExport | null 
     const rank = RANK_LABELS[m.rank.toLowerCase()] ?? m.rank;
     const donations = donationPoints(m.contribution);
     const total = m.points + donations;
-    const joinedAt = joinedDates[nameKey(m.name)] ?? null;
+    const joinedAt = joinedDates[nameKey(m.name)] ?? joinDateOf(m.name, seen);
     const age = joinedAt ? daysBetween(joinedAt, current.exportedAt.slice(0, 10)) : null;
     const isNew = age !== null && age >= 0 && age < GUILD_RULES.newMemberDays;
     const memberBank = bankInfo?.byMember.get(m.name);
