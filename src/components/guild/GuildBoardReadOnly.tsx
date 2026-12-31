@@ -1,9 +1,12 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Check, Clipboard, Download, History } from "lucide-react";
+import { Clipboard, Download, History, Hourglass } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { buttonClass as buttonStyles } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Notice } from "@/components/ui/Notice";
 import { GuildBoardCanvas } from "@/components/guild/GuildBoardCanvas";
 import { BoardViewTabs, GuildDashboard } from "@/components/guild/GuildDashboard";
 import { MemberHistoryDialog } from "@/components/guild/MemberHistoryDialog";
@@ -25,8 +28,7 @@ type Props = {
   memberName: string;
 };
 
-const buttonClass =
-  "inline-flex items-center gap-2 rounded-lg border border-line bg-raised px-3.5 py-2 text-sm font-medium transition-colors hover:border-gold/50 hover:text-gold disabled:cursor-not-allowed disabled:opacity-50";
+const buttonClass = buttonStyles("secondary");
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -46,10 +48,7 @@ export function GuildBoardReadOnly({ current, previous, history, joined, memberN
 
   if (!current || !board) {
     return (
-      <Card className="px-6 py-12 text-center">
-        <h2 className="text-lg font-medium">O quadro ainda não foi publicado</h2>
-        <p className="mx-auto mt-2 max-w-md text-sm text-muted">Assim que a liderança atualizar, o progresso da semana aparece aqui.</p>
-      </Card>
+      <EmptyState icon={Hourglass} title="O quadro ainda não foi publicado" description="Assim que a liderança atualizar, o progresso da semana aparece aqui." />
     );
   }
 
@@ -58,7 +57,7 @@ export function GuildBoardReadOnly({ current, previous, history, joined, memberN
 
   return (
     <div className="space-y-4">
-      <Card className="flex flex-wrap items-end gap-3 p-4">
+      <Card className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1 basis-56">
           <label htmlFor="history-member" className="mb-1 block text-xs text-muted">
             Ver histórico de
@@ -67,7 +66,7 @@ export function GuildBoardReadOnly({ current, previous, history, joined, memberN
             id="history-member"
             value=""
             onChange={(e) => e.target.value && setSelected(e.target.value)}
-            className="w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm"
+            className="w-full min-h-10 rounded-lg border border-line bg-sunken px-3 py-2 text-sm"
           >
             <option value="">Escolha um membro…</option>
             {names.map((n) => (
@@ -91,12 +90,7 @@ export function GuildBoardReadOnly({ current, previous, history, joined, memberN
       </Card>
 
       <div aria-live="polite" className="min-h-5 text-sm">
-        {image.message && (
-          <p className={image.message.tone === "ok" ? "flex items-center gap-2 text-teal" : "text-red-400"}>
-            {image.message.tone === "ok" && <Check className="size-4" aria-hidden />}
-            {image.message.text}
-          </p>
-        )}
+        {image.message && <Notice tone={image.message.tone === "ok" ? "success" : "error"}>{image.message.text}</Notice>}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

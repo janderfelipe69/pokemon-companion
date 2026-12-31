@@ -1,23 +1,22 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Card } from "./Card";
 
 type EmptyStateProps = {
   icon: LucideIcon;
   title: string;
-  description: string;
+  description: ReactNode;
   action?: ReactNode;
 };
 
 export function EmptyState({ icon: Icon, title, description, action }: EmptyStateProps) {
   return (
-    <Card className="flex flex-col items-center px-6 py-14 text-center">
-      <span className="flex size-14 items-center justify-center rounded-full bg-raised text-muted">
+    <div className="flex flex-col items-center rounded-2xl border border-dashed border-line-strong bg-panel/60 px-6 py-12 text-center">
+      <span className="flex size-14 items-center justify-center rounded-2xl bg-raised text-gold ring-1 ring-line">
         <Icon className="size-6" aria-hidden />
       </span>
-      <h2 className="mt-5 text-lg font-medium">{title}</h2>
-      <p className="mt-2 max-w-md text-sm text-muted">{description}</p>
+      <h2 className="mt-5 text-lg font-semibold">{title}</h2>
+      <p className="mt-1.5 max-w-md text-sm text-muted">{description}</p>
       {action && <div className="mt-5">{action}</div>}
-    </Card>
+    </div>
   );
 }

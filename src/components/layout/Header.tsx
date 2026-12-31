@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronRight, Menu } from "lucide-react";
 import { GUILD } from "@/config/guild";
-import { allNav } from "@/config/navigation";
+import { NAV_GROUPS, allNav } from "@/config/navigation";
 import { TypeStrip } from "@/components/ui/TypeStrip";
 import type { GuildEmblem } from "@/lib/guild/guildEmblem";
 import { Logo } from "./Logo";
@@ -19,29 +19,32 @@ function currentItem(pathname: string) {
 export function Header({ onOpenMenu, emblem }: { onOpenMenu: () => void; emblem: GuildEmblem }) {
   const pathname = usePathname();
   const current = currentItem(pathname);
+  const group = NAV_GROUPS.find((g) => g.key === current?.group);
+  const Icon = current?.icon;
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-line bg-ink/90 px-4 backdrop-blur sm:px-8">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-line bg-ink/85 px-4 backdrop-blur-md sm:px-8">
       <TypeStrip className="absolute inset-x-0 top-0 h-0.5" />
       <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
           onClick={onOpenMenu}
           aria-label="Abrir menu"
-          className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-line text-fg hover:bg-raised lg:hidden"
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-line bg-panel text-fg hover:border-gold/50 hover:text-gold lg:hidden"
         >
           <Menu className="size-5" aria-hidden />
         </button>
-        <div className="lg:hidden">
+        <div className="min-w-0 lg:hidden">
           <Logo emblem={emblem} />
         </div>
         {/* No computador a marca já está no menu: aqui vai o caminho da página. */}
         <nav aria-label="Você está em" className="hidden items-center gap-2 text-sm lg:flex">
-          <span className="text-muted">{GUILD.name}</span>
+          <span className="text-muted">{group?.label ?? GUILD.name}</span>
           {current && current.href !== "/" && (
             <>
-              <ChevronRight className="size-4 text-line" aria-hidden />
-              <span className="font-medium text-fg">{current.label}</span>
+              <ChevronRight className="size-4 text-line-strong" aria-hidden />
+              {Icon && <Icon className="size-4 text-gold" aria-hidden />}
+              <span className="font-semibold text-fg">{current.label}</span>
             </>
           )}
         </nav>

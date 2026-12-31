@@ -1,7 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { Package, SearchX } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { FilterChip } from "@/components/ui/FilterChip";
+import { SearchField } from "@/components/ui/SearchField";
 import { ItemImage } from "@/components/talents/ItemImage";
 import { normalizeText } from "@/lib/talents/items";
 import { indexDrops, type DropsClientData } from "@/lib/drops/types";
@@ -27,37 +30,17 @@ export function ItemsBrowser({ data, onOpenItem }: { data: DropsClientData; onOp
   }, [data.items, index, query, filter]);
 
   const chip = (key: Filter, label: string, count: number) => (
-    <button
-      key={key}
-      type="button"
-      onClick={() => setFilter(key)}
-      aria-pressed={filter === key}
-      className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${
-        filter === key ? "border-gold bg-gold/15 text-gold" : "border-line bg-raised text-muted hover:text-fg"
-      }`}
-    >
-      {label} <span className="opacity-60">{count}</span>
-    </button>
+    <FilterChip pressed={filter === key} onClick={() => setFilter(key)} count={count}>
+      {label}
+    </FilterChip>
   );
 
-  if (data.items.length === 0) return <p className="rounded-xl border border-line bg-panel p-5 text-sm text-muted">Ainda não há itens cadastrados.</p>;
+  if (data.items.length === 0) return <EmptyState icon={Package} title="Ainda não há itens cadastrados" description="Quando os itens forem cadastrados, eles aparecem aqui." />;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="block min-w-56 flex-1 sm:max-w-md">
-          <span className="mb-1.5 block text-sm text-muted">Buscar item pelo nome</span>
-          <span className="relative block">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Ex.: earth ball"
-              className="w-full rounded-lg border border-line bg-raised py-2.5 pl-9 pr-3 text-sm text-fg placeholder:text-muted/60"
-            />
-          </span>
-        </label>
+        <SearchField className="min-w-56 flex-1 sm:max-w-md" label="Buscar item pelo nome" placeholder="Ex.: earth ball" value={query} onChange={setQuery} />
         <div className="flex flex-wrap gap-2">
           {chip("all", "Todos", data.items.length)}
           {chip("with", "Com Pokémon", withCount)}
@@ -78,7 +61,7 @@ export function ItemsBrowser({ data, onOpenItem }: { data: DropsClientData; onOp
                 <button
                   type="button"
                   onClick={() => onOpenItem(item.id)}
-                  className="flex h-full w-full flex-col items-center gap-1.5 rounded-xl border border-line bg-panel p-2.5 text-center transition-colors hover:border-gold/50 hover:bg-white/5"
+                  className="flex h-full w-full flex-col items-center gap-1.5 rounded-2xl border border-line bg-panel p-2.5 text-center shadow-card transition-colors hover:border-gold/50 hover:bg-raised"
                 >
                   <ItemImage path={item.imagePath} name={item.name} className="size-14" />
                   <span className="line-clamp-2 w-full break-words text-xs font-medium leading-tight">{item.name}</span>
@@ -89,7 +72,7 @@ export function ItemsBrowser({ data, onOpenItem }: { data: DropsClientData; onOp
           })}
         </ul>
       ) : (
-        <p className="text-sm text-muted">Nenhum item encontrado.</p>
+        <EmptyState icon={SearchX} title="Nenhum item encontrado" description="Tente outro nome ou troque o filtro." />
       )}
     </div>
   );

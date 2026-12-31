@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { buttonClass } from "@/components/ui/Button";
 
 /** Encerra a sessão de administrador e volta para a tela de login (sem mostrar JSON). */
 export function LogoutButton() {
@@ -20,7 +21,7 @@ export function LogoutButton() {
       type="button"
       onClick={logout}
       disabled={loading}
-      className="rounded-lg border border-white/15 px-4 py-2 transition hover:bg-white/10 disabled:opacity-50"
+      className={buttonClass("secondary")}
     >
       {loading ? "Saindo…" : "Sair do painel"}
     </button>

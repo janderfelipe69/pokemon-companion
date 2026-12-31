@@ -1,6 +1,9 @@
 ﻿"use client";
 
 import { useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/Button";
+import { fieldClass } from "@/components/ui/field";
+import { Notice } from "@/components/ui/Notice";
 
 export function AdminLogin() {
   const [password, setPassword] = useState("");
@@ -35,17 +38,17 @@ export function AdminLogin() {
   }
 
   return (
-    <main className="flex min-h-[70vh] items-center justify-center px-4 py-12">
+    <div className="flex min-h-[70vh] items-center justify-center py-12">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-md space-y-5 rounded-2xl border border-white/10 bg-white/5 p-6 shadow-xl"
+        className="w-full max-w-md space-y-5 rounded-2xl border border-line bg-panel p-6 shadow-pop sm:p-8"
       >
         <div className="space-y-2">
-          <p className="text-sm font-medium uppercase tracking-[0.2em] text-purple-400">
+          <p className="text-sm font-semibold text-gold">
             Pokémon Companion
           </p>
           <h1 className="text-2xl font-bold">Área administrativa</h1>
-          <p className="text-sm text-gray-400">
+          <p className="text-sm text-muted">
             Digite sua senha para acessar o painel.
           </p>
         </div>
@@ -62,25 +65,21 @@ export function AdminLogin() {
             onChange={(event) => setPassword(event.target.value)}
             required
             maxLength={1000}
-            className="w-full rounded-lg border border-white/15 bg-black/20 px-4 py-3 outline-none focus:border-purple-400"
+            className={fieldClass}
             placeholder="Digite sua senha"
           />
         </div>
 
         {error && (
-          <p role="alert" className="text-sm text-red-400">
+          <Notice tone="error" role="alert">
             {error}
-          </p>
+          </Notice>
         )}
 
-        <button
-          type="submit"
-          disabled={loading || !password}
-          className="w-full rounded-lg bg-purple-600 px-4 py-3 font-semibold text-white transition hover:bg-purple-500 disabled:cursor-not-allowed disabled:opacity-50"
-        >
+        <Button type="submit" variant="primary" size="lg" className="w-full" disabled={loading || !password}>
           {loading ? "Verificando..." : "Entrar"}
-        </button>
+        </Button>
       </form>
-    </main>
+    </div>
   );
 }

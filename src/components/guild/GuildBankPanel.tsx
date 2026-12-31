@@ -1,4 +1,7 @@
 import { Card } from "@/components/ui/Card";
+import { DataTable } from "@/components/ui/DataTable";
+import { Notice } from "@/components/ui/Notice";
+import { MEMBER_STATUS } from "@/config/guildStatus";
 import { GUILD_RULES, type Board, type BoardRow } from "@/lib/guild/board";
 
 const fmtDay = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -8,10 +11,11 @@ const tone = (n: number) => (n > 0 ? "text-teal" : n < 0 ? "text-red-400" : "tex
 type Status = { label: string; className: string; order: number };
 
 function statusOf(r: BoardRow): Status {
-  if (r.atRisk) return { label: "Em risco", className: "border-red-400/40 bg-red-400/10 text-red-400", order: 0 };
-  if (r.covered) return { label: "Banco cobre", className: "border-gold/40 bg-gold/10 text-gold", order: 1 };
-  if (r.goalHit) return { label: "Meta batida", className: "border-teal/40 bg-teal/10 text-teal", order: 3 };
-  return { label: "Em andamento", className: "border-line bg-raised text-muted", order: 2 };
+  const status = (key: keyof typeof MEMBER_STATUS, order: number): Status => ({ label: MEMBER_STATUS[key].label, className: MEMBER_STATUS[key].badge, order });
+  if (r.atRisk) return status("risk", 0);
+  if (r.covered) return status("covered", 1);
+  if (r.goalHit) return status("hit", 3);
+  return status("going", 2);
 }
 
 /**
@@ -37,7 +41,8 @@ export function GuildBankPanel({ board }: { board: Board }) {
       </div>
 
       {(weeks.some((w) => w.incomplete) || bank.missingWeeks.length > 0) && (
-        <ul className="space-y-1 rounded-lg border border-gold/40 bg-gold/5 p-3 text-sm text-gold">
+        <Notice tone="warning">
+          <ul className="space-y-1">
           {weeks
             .filter((w) => w.incomplete)
             .map((w) => (
@@ -49,13 +54,13 @@ export function GuildBankPanel({ board }: { board: Board }) {
           {bank.missingWeeks.map((start) => (
             <li key={start}>Semana de {fmtDay(start)}: nenhuma exportação na pasta. Ninguém ganhou nem perdeu banco nela.</li>
           ))}
-        </ul>
+          </ul>
+        </Notice>
       )}
 
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[820px] text-left text-sm">
+      <DataTable minWidth="min-w-[820px]">
           <thead>
-            <tr className="border-b border-line text-xs text-muted">
+            <tr>
               <th className="py-2 pr-3 font-medium">Membro</th>
               {weeks.map((w) => (
                 <th key={w.start} className="px-2 py-2 text-right font-medium" title={`Semana de ${fmtDay(w.start)} a ${fmtDay(w.end)}`}>
@@ -74,7 +79,7 @@ export function GuildBankPanel({ board }: { board: Board }) {
             {rows.map((r) => {
               const st = statusOf(r);
               return (
-                <tr key={r.name} className={`border-b border-line/60 ${r.isNew ? "bg-violet-400/5" : ""}`}>
+                <tr key={r.name} className={r.isNew ? "bg-violet-400/5" : ""}>
                   <td className="py-2 pr-3">
                     <span className={`font-medium ${r.isNew ? "text-violet-300" : ""}`}>{r.name}</span>
                     {r.isNew && (
@@ -111,8 +116,7 @@ export function GuildBankPanel({ board }: { board: Board }) {
               );
             })}
           </tbody>
-        </table>
-      </div>
+      </DataTable>
       <p className="text-xs text-muted">
         Diárias e Doações = pontos da semana atual. Colunas de datas = saldo de cada semana fechada (total - {GUILD_RULES.goal}); passe o mouse para ver os pontos da semana. “–” = ainda
         não estava na guilda.

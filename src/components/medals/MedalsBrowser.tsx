@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, ChevronDown, Eraser, Search, SearchX } from "lucide-react";
+import { Check, ChevronDown, Eraser, SearchX } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { SearchField } from "@/components/ui/SearchField";
 import {
   formatAmount, KNOWN_STAT_KEYS, MAX_EQUIPPED, MEDAL_CATEGORIES, statCategory, statLabel,
   type Medal, type MedalCategory, type MedalStatKey,
@@ -119,13 +121,9 @@ export function MedalsBrowser({ medals }: { medals: Medal[] }) {
   };
 
   const clearButton = (
-    <button
-      type="button"
-      onClick={() => setFilters(emptyMedalFilters)}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-1.5 text-sm font-medium hover:border-gold/50 hover:text-gold"
-    >
+    <Button size="sm" onClick={() => setFilters(emptyMedalFilters)}>
       <Eraser className="size-4" aria-hidden /> Limpar filtros
-    </button>
+    </Button>
   );
 
   return (
@@ -133,24 +131,12 @@ export function MedalsBrowser({ medals }: { medals: Medal[] }) {
       {/* Busca e presets */}
       <section className="medal-panel space-y-5 rounded-2xl p-4 sm:p-6" aria-label="Filtros">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="block min-w-56 flex-1">
-            <span className="mb-1.5 block text-sm text-muted">Buscar por Pokémon ou buff</span>
-            <span className="relative block">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-              <input
-                type="search"
-                value={filters.query}
-                onChange={(e) => update({ query: e.target.value })}
-                placeholder="Ex.: Pikachu, 25, crit..."
-                className="w-full rounded-lg border border-line bg-black/30 py-2.5 pl-9 pr-3 text-sm text-fg placeholder:text-muted"
-              />
-            </span>
-          </label>
+          <SearchField className="min-w-56 flex-1" label="Buscar por Pokémon ou buff" placeholder="Ex.: Pikachu, 25, crit..." value={filters.query} onChange={(query) => update({ query })} />
           <button
             type="button"
             onClick={() => update({ noDebuff: !filters.noDebuff })}
             aria-pressed={filters.noDebuff}
-            className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${
+            className={`min-h-11 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${
               filters.noDebuff ? "border-gold bg-gold/15 text-gold" : "border-line bg-black/30 text-muted hover:text-fg"
             }`}
           >
@@ -200,14 +186,9 @@ export function MedalsBrowser({ medals }: { medals: Medal[] }) {
           </div>
           <MedalRing equipped={equipped} onRemove={togglePick} />
 
-          <button
-            type="button"
-            onClick={() => setPicked(results.slice(0, MAX_EQUIPPED).map((m) => m.id))}
-            disabled={results.length === 0}
-            className="w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm font-medium hover:border-gold/50 hover:text-gold disabled:opacity-40"
-          >
+          <Button className="w-full" onClick={() => setPicked(results.slice(0, MAX_EQUIPPED).map((m) => m.id))} disabled={results.length === 0}>
             Usar as {Math.min(MAX_EQUIPPED, results.length)} primeiras do filtro
-          </button>
+          </Button>
 
           <div>
             <h3 className="mb-2 text-sm font-semibold text-sky-200">Estatísticas das Medalhas</h3>

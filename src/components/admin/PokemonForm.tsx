@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/components/ui/Notice";
 import { useMemo, useState, type FormEvent } from "react";
 import { Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -268,7 +269,7 @@ export function PokemonForm({ entry, row, rows, onSaved, onClose }: Props) {
           <textarea rows={2} maxLength={500} value={fields.notes} onChange={(e) => setFields({ ...fields, notes: e.target.value })} className={inputClass} />
         </label>
 
-        {error && <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200">{error}</p>}
+        {error && <Notice tone="error" role="alert">{error}</Notice>}
 
         <div className="flex flex-wrap gap-3">
           <button

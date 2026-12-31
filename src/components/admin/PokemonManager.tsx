@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/components/ui/Notice";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pencil, Search } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -83,8 +84,8 @@ export function PokemonManager() {
         </button>
       </nav>
 
-      {message && <p role="status" className="mb-4 rounded-lg border border-teal/40 bg-teal/10 p-3 text-sm text-teal">{message}</p>}
-      {error && <p role="alert" className="mb-4 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200">{error}</p>}
+      {message && <Notice tone="success" role="status" className="mb-4">{message}</Notice>}
+      {error && <Notice tone="error" role="alert" className="mb-4">{error}</Notice>}
 
       {tab === "global" ? (
         <>

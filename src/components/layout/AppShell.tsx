@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Header } from "./Header";
 import { Sidebar } from "./Sidebar";
@@ -10,6 +10,7 @@ import type { GuildEmblem } from "@/lib/guild/guildEmblem";
 export function AppShell({ children, emblem }: { children: ReactNode; emblem: GuildEmblem }) {
   const [open, setOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const drawer = useRef<HTMLDialogElement>(null);
   const close = () => setOpen(false);
 
   // Itens restritos do menu (ex.: Guilda) só aparecem para quem está logado como admin.
@@ -25,35 +26,58 @@ export function AppShell({ children, emblem }: { children: ReactNode; emblem: Gu
     };
   }, []);
 
+  // Gaveta do celular: <dialog> nativo (Esc fecha e o foco fica preso no menu), com o fundo sem rolagem.
+  useEffect(() => {
+    const dialog = drawer.current;
+    if (!dialog || !open) return;
+    dialog.showModal();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    // Se a tela virar "de computador" com a gaveta aberta, fecha.
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const onChange = () => desktop.matches && setOpen(false);
+    desktop.addEventListener("change", onChange);
+    return () => {
+      desktop.removeEventListener("change", onChange);
+      document.body.style.overflow = overflow;
+      if (dialog.open) dialog.close();
+    };
+  }, [open]);
+
   return (
     <div className="min-h-screen">
       {/* Menu fixo no desktop */}
-      <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-line bg-gradient-to-b from-panel via-panel to-ink lg:block">
+      <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-line bg-panel lg:block">
         <Sidebar isAdmin={isAdmin} emblem={emblem} />
       </aside>
 
       {/* Menu em gaveta no celular */}
-      {open && (
-        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" aria-label="Fechar menu" onClick={close} className="absolute inset-0 bg-black/60" />
-          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] border-r border-line bg-gradient-to-b from-panel via-panel to-ink">
+      <dialog
+        ref={drawer}
+        aria-label="Menu"
+        onClose={close}
+        onClick={(e) => e.target === e.currentTarget && close()}
+        className="m-0 h-dvh max-h-none w-72 max-w-[85vw] border-r border-line bg-panel p-0 text-fg shadow-pop backdrop:bg-black/65 lg:hidden"
+      >
+        {open && (
+          <div className="relative h-full">
             <button
               type="button"
               onClick={close}
               aria-label="Fechar menu"
-              className="absolute right-3 top-4 flex size-9 items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-fg"
+              className="absolute right-2 top-2.5 z-10 flex size-11 items-center justify-center rounded-xl text-muted hover:bg-raised hover:text-fg"
             >
               <X className="size-5" aria-hidden />
             </button>
             <Sidebar onNavigate={close} isAdmin={isAdmin} emblem={emblem} />
-          </aside>
-        </div>
-      )}
+          </div>
+        )}
+      </dialog>
 
       <div className="lg:pl-64">
         <Header onOpenMenu={() => setOpen(true)} emblem={emblem} />
-        <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8">{children}</main>
-        <footer className="mx-auto w-full max-w-6xl px-4 pb-8 pt-2 text-center text-xs text-muted/70 sm:px-8">
+        <main className="mx-auto w-full max-w-6xl px-4 py-7 sm:px-8 sm:py-10">{children}</main>
+        <footer className="mx-auto w-full max-w-6xl border-t border-line/60 px-4 py-6 text-center text-xs text-muted/80 sm:px-8">
           {GUILD.name} · Pokémon Companion
         </footer>
       </div>

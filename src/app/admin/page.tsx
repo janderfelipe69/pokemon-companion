@@ -18,17 +18,17 @@ export default async function Page() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:py-12">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/5 px-6 py-5">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-gradient-to-br from-raised to-panel px-6 py-5 shadow-card">
         <div>
-          <p className="text-sm font-medium uppercase tracking-widest text-purple-400">Pokémon Companion</p>
+          <p className="text-sm font-semibold text-gold">Pokémon Companion</p>
           <h1 className="mt-1 text-2xl font-bold">Painel administrativo</h1>
-          <p className="mt-1 text-sm text-gray-400">Escolha a área que quer editar.</p>
+          <p className="mt-1 text-sm text-muted">Escolha a área que quer editar.</p>
         </div>
         <LogoutButton />
       </div>
 
       <AdminPanel />
-    </main>
+    </div>
   );
 }

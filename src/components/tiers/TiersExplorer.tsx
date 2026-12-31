@@ -1,9 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, SearchX, X } from "lucide-react";
+import { SearchX, X } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { FilterBar } from "@/components/ui/FilterBar";
+import { SearchField } from "@/components/ui/SearchField";
+import { SelectField } from "@/components/ui/SelectField";
 import { TypeBadge } from "@/components/pokedex/TypeBadge";
 import { TypeSelect } from "@/components/pokedex/TypeSelect";
 import { tierColors, tierLabel, type TierKey } from "@/config/tiers";
@@ -15,7 +19,6 @@ import { TIERS, type Pokemon } from "@/types/pokemon";
 
 const PAGE_SIZE = 60;
 const emptyFilters: PriceFilters = { query: "", tier: "", type: "", status: "all", sort: "list", direction: "asc" };
-const selectClass = "w-full rounded-lg border border-line bg-raised px-3 py-2.5 text-sm text-fg";
 const rowColumns = "md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.5fr)]";
 
 const SORTS: { value: PriceSort; label: string }[] = [
@@ -35,7 +38,7 @@ function TierCard({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`relative overflow-hidden rounded-xl border bg-panel p-3.5 pt-4 text-left transition-colors hover:bg-raised ${
+      className={`relative overflow-hidden rounded-2xl border bg-panel p-3.5 pt-4 text-left shadow-card transition-colors hover:bg-raised ${
         active ? "border-gold ring-1 ring-gold" : "border-line"
       }`}
     >
@@ -83,7 +86,7 @@ function Value({ text, own, title }: { text: string | null; own: boolean; title:
 function Row({ p }: { p: Pokemon }) {
   const key = tierKeyOf(p);
   return (
-    <li className={`grid gap-x-4 gap-y-3 rounded-lg border border-line bg-panel px-4 py-3 md:items-center ${rowColumns}`}>
+    <li className={`grid gap-x-4 gap-y-3 rounded-xl border border-line bg-panel px-4 py-3 transition-colors hover:border-line-strong hover:bg-raised md:items-center ${rowColumns}`}>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="font-medium">{p.name}</span>
         {p.variant && <Badge tone="gold">{p.variant}</Badge>}
@@ -131,16 +134,14 @@ export function TiersExplorer({ pokemon, tierPrices }: { pokemon: Pokemon[]; tie
   const pickTier = (key: TierKey) => set({ tier: filters.tier === key ? "" : key });
 
   const clearButton = (
-    <button
-      type="button"
+    <Button
       onClick={() => {
         setFilters(emptyFilters);
         setVisible(PAGE_SIZE);
       }}
-      className="rounded-lg border border-line bg-raised px-4 py-2 text-sm font-medium hover:border-gold/50 hover:text-gold"
     >
       Limpar busca e filtros
-    </button>
+    </Button>
   );
 
   return (
@@ -179,30 +180,15 @@ export function TiersExplorer({ pokemon, tierPrices }: { pokemon: Pokemon[]; tie
       <section aria-labelledby="pokemon-list-title" className="space-y-4">
         <h2 id="pokemon-list-title" className="text-lg font-semibold">Pokémon</h2>
 
-        <div className="grid gap-4 rounded-xl border border-line bg-panel p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
-          <label className="block sm:col-span-2 lg:col-span-1">
-            <span className="mb-1.5 block text-sm text-muted">Buscar por nome</span>
-            <span className="relative block">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-              <input
-                type="search"
-                value={filters.query}
-                onChange={(e) => set({ query: e.target.value })}
-                placeholder="Ex.: Shiny Charizard"
-                className="w-full rounded-lg border border-line bg-raised py-2.5 pl-9 pr-3 text-sm text-fg placeholder:text-muted"
-              />
-            </span>
-          </label>
+        <FilterBar className="sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
+          <SearchField className="sm:col-span-2 lg:col-span-1" label="Buscar por nome" placeholder="Ex.: Shiny Charizard" value={filters.query} onChange={(query) => set({ query })} />
           <TypeSelect label="Tipo" value={filters.type} onChange={(type) => set({ type })} />
-          <label className="block">
-            <span className="mb-1.5 block text-sm text-muted">Ordenar por</span>
-            <select value={filters.sort} onChange={(e) => set({ sort: e.target.value as PriceSort })} className={selectClass}>
-              {SORTS.map((s) => (
-                <option key={s.value} value={s.value}>{s.label}</option>
-              ))}
-            </select>
-          </label>
-        </div>
+          <SelectField label="Ordenar por" value={filters.sort} onChange={(sort) => set({ sort: sort as PriceSort })}>
+            {SORTS.map((s) => (
+              <option key={s.value} value={s.value}>{s.label}</option>
+            ))}
+          </SelectField>
+        </FilterBar>
 
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm text-muted" aria-live="polite">
@@ -222,7 +208,7 @@ export function TiersExplorer({ pokemon, tierPrices }: { pokemon: Pokemon[]; tie
 
         {results.length > 0 ? (
           <div>
-            <div aria-hidden className={`mb-2 hidden gap-x-4 px-4 text-xs text-muted md:grid ${rowColumns}`}>
+            <div aria-hidden className={`mb-2 hidden gap-x-4 rounded-lg bg-raised px-4 py-2.5 text-xs font-semibold text-muted md:grid ${rowColumns}`}>
               <span>Pokémon</span>
               <span>Tier</span>
               <span>Tipo</span>
@@ -237,13 +223,7 @@ export function TiersExplorer({ pokemon, tierPrices }: { pokemon: Pokemon[]; tie
             {visible < results.length && (
               <div className="mt-6 flex flex-col items-center gap-2">
                 <p className="text-sm text-muted">Mostrando {visible} de {results.length}</p>
-                <button
-                  type="button"
-                  onClick={() => setVisible((v) => v + PAGE_SIZE)}
-                  className="rounded-lg border border-line bg-raised px-5 py-2.5 text-sm font-medium hover:border-gold/50 hover:text-gold"
-                >
-                  Mostrar mais
-                </button>
+                <Button onClick={() => setVisible((v) => v + PAGE_SIZE)}>Mostrar mais</Button>
               </div>
             )}
             {hasOwnPrice && (

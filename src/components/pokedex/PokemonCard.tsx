@@ -11,7 +11,7 @@ export function PokemonCard({ entry, onSelect }: { entry: PokedexEntry; onSelect
     <button
       type="button"
       onClick={onSelect}
-      className="group flex flex-col overflow-hidden rounded-xl border border-line bg-panel text-left transition-colors hover:border-gold/50"
+      className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-panel text-left shadow-card transition-colors hover:border-gold/50 hover:bg-raised"
     >
       <PokemonImage key={entry.image?.src} src={entry.image?.src ?? null} alt={p.sourceName ?? p.name} />
       <div className="flex flex-1 flex-col gap-3 p-3 sm:p-4">

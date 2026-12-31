@@ -1,11 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, SearchX } from "lucide-react";
+import { SearchX } from "lucide-react";
 import { DropsDialog } from "@/components/drops/DropsDialog";
 import { useDropsNav } from "@/components/drops/useDropsNav";
 import { Dialog } from "@/components/ui/Dialog";
+import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { FilterBar } from "@/components/ui/FilterBar";
+import { SearchField } from "@/components/ui/SearchField";
+import { SelectField } from "@/components/ui/SelectField";
 import { tierLabel } from "@/config/tiers";
 import {
   emptyPokedexFilters, filterEntries, hasPokedexFilters, NORMAL_VARIANT, variantOptions, type PokedexFilters,
@@ -18,7 +22,6 @@ import { PokemonDetail } from "./PokemonDetail";
 import { TypeSelect } from "./TypeSelect";
 
 const PAGE_SIZE = 48;
-const selectClass = "w-full rounded-lg border border-line bg-raised px-3 py-2.5 text-sm text-fg";
 
 export function PokedexBrowser({ entries, drops }: { entries: PokedexEntry[]; drops?: DropsClientData }) {
   const [filters, setFilters] = useState<PokedexFilters>(emptyPokedexFilters);
@@ -40,58 +43,32 @@ export function PokedexBrowser({ entries, drops }: { entries: PokedexEntry[]; dr
     setVisible(PAGE_SIZE);
   };
 
-  const clearButton = (
-    <button
-      type="button"
-      onClick={clear}
-      className="rounded-lg border border-line bg-raised px-4 py-2 text-sm font-medium hover:border-gold/50 hover:text-gold"
-    >
-      Limpar busca e filtros
-    </button>
-  );
+  const clearButton = <Button onClick={clear}>Limpar busca e filtros</Button>;
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 rounded-xl border border-line bg-panel p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="block sm:col-span-2 lg:col-span-4">
-          <span className="mb-1.5 block text-sm text-muted">Buscar por nome</span>
-          <span className="relative block">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-            <input
-              type="search"
-              value={filters.query}
-              onChange={(e) => update({ query: e.target.value })}
-              placeholder="Ex.: Shiny Blaziken"
-              className="w-full rounded-lg border border-line bg-raised py-2.5 pl-9 pr-3 text-sm text-fg placeholder:text-muted"
-            />
-          </span>
-        </label>
+      <FilterBar className="sm:grid-cols-2 lg:grid-cols-4">
+        <SearchField className="sm:col-span-2 lg:col-span-4" label="Buscar por nome" placeholder="Ex.: Shiny Blaziken" value={filters.query} onChange={(query) => update({ query })} />
         <TypeSelect label="Tipo original" value={filters.originalType} onChange={(originalType) => update({ originalType })} />
         <TypeSelect label="Tipo ofensivo das skills" value={filters.offensiveType} onChange={(offensiveType) => update({ offensiveType })} />
-        <label className="block">
-          <span className="mb-1.5 block text-sm text-muted">Tier</span>
-          <select value={filters.tier} onChange={(e) => update({ tier: e.target.value as PokedexFilters["tier"] })} className={selectClass}>
-            <option value="">Todos os tiers</option>
-            {TIER_KEYS.map((key) => (
-              <option key={key} value={key}>
-                {tierLabel(key)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="mb-1.5 block text-sm text-muted">Variante</span>
-          <select value={filters.variant} onChange={(e) => update({ variant: e.target.value })} className={selectClass}>
-            <option value="">Todas as variantes</option>
-            <option value={NORMAL_VARIANT}>Normal (sem variante)</option>
-            {variants.map((v) => (
-              <option key={v} value={v}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+        <SelectField label="Tier" value={filters.tier} onChange={(tier) => update({ tier: tier as PokedexFilters["tier"] })}>
+          <option value="">Todos os tiers</option>
+          {TIER_KEYS.map((key) => (
+            <option key={key} value={key}>
+              {tierLabel(key)}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField label="Variante" value={filters.variant} onChange={(variant) => update({ variant })}>
+          <option value="">Todas as variantes</option>
+          <option value={NORMAL_VARIANT}>Normal (sem variante)</option>
+          {variants.map((v) => (
+            <option key={v} value={v}>
+              {v}
+            </option>
+          ))}
+        </SelectField>
+      </FilterBar>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted" aria-live="polite">
@@ -112,13 +89,7 @@ export function PokedexBrowser({ entries, drops }: { entries: PokedexEntry[]; dr
               <p className="text-sm text-muted">
                 Mostrando {Math.min(visible, results.length)} de {results.length}
               </p>
-              <button
-                type="button"
-                onClick={() => setVisible((v) => v + PAGE_SIZE)}
-                className="rounded-lg border border-line bg-raised px-5 py-2.5 text-sm font-medium hover:border-gold/50 hover:text-gold"
-              >
-                Mostrar mais
-              </button>
+              <Button onClick={() => setVisible((v) => v + PAGE_SIZE)}>Mostrar mais</Button>
             </div>
           )}
         </>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Tabs } from "@/components/ui/Tabs";
 import { TalentsBrowser } from "@/components/talents/TalentsBrowser";
 import type { PublicTalentCategory } from "@/lib/supabase/talents";
 import { indexDrops, type DropsClientData } from "@/lib/drops/types";
@@ -27,24 +28,7 @@ export function DropsHub({ categories, data, talentsMessage }: { categories: Pub
 
   return (
     <div className="space-y-5">
-      <div role="tablist" aria-label="Seções" className="flex gap-1.5">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            id={`drops-tab-${t.key}`}
-            aria-selected={tab === t.key}
-            aria-controls={`drops-panel-${t.key}`}
-            onClick={() => setTab(t.key)}
-            className={`rounded-lg border px-4 py-2 text-sm font-semibold transition-colors ${
-              tab === t.key ? "border-gold bg-gold/15 text-gold" : "border-line bg-raised text-muted hover:text-fg"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs label="Seções" idPrefix="drops" items={TABS.map((t) => ({ id: t.key, label: t.label }))} value={tab} onChange={setTab} />
 
       <div id="drops-panel-talentos" role="tabpanel" aria-labelledby="drops-tab-talentos" hidden={tab !== "talentos"}>
         {talentsMessage ? (

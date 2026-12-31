@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { Badge } from "@/components/ui/Badge";
+import { DataTable } from "@/components/ui/DataTable";
 import { Dialog } from "@/components/ui/Dialog";
 import type { BankSource } from "@/lib/guild/bank";
 import { GUILD_RULES, type Board } from "@/lib/guild/board";
@@ -23,10 +24,9 @@ function Chip({ label, value, className = "" }: { label: string; value: string; 
 function WeekTable({ weeks }: { weeks: HistoryWeek[] }) {
   const goal = GUILD_RULES.goal;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[520px] text-left text-sm">
+    <DataTable minWidth="min-w-[520px]">
         <thead>
-          <tr className="border-b border-line text-xs text-muted">
+          <tr>
             <th className="py-2 pr-3 font-medium">Semana</th>
             <th className="px-2 py-2 text-right font-medium">Diárias</th>
             <th className="px-2 py-2 text-right font-medium">Doações</th>
@@ -38,7 +38,7 @@ function WeekTable({ weeks }: { weeks: HistoryWeek[] }) {
         </thead>
         <tbody>
           {weeks.map((w) => (
-            <tr key={w.start} className="border-b border-line/60">
+            <tr key={w.start}>
               <td className="py-2 pr-3">
                 <span className="tabular-nums">
                   {fmtDay(w.start)} a {fmtDay(w.end)}
@@ -67,8 +67,7 @@ function WeekTable({ weeks }: { weeks: HistoryWeek[] }) {
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+    </DataTable>
   );
 }
 

@@ -1,21 +1,18 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Target, Trophy, TriangleAlert, Users } from "lucide-react";
+import { Target, Trophy, UserSearch, Users } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import { FilterChip } from "@/components/ui/FilterChip";
+import { Tabs } from "@/components/ui/Tabs";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { MEMBER_STATUS as STATUS, type MemberStatus as Status } from "@/config/guildStatus";
 import { GUILD_RULES, type Board, type BoardRow } from "@/lib/guild/board";
 import { Donut, WeekBars, type Slice, type WeekBar } from "./dashboardCharts";
 
-type Status = "hit" | "covered" | "going" | "risk";
 type Filter = "all" | Status | "new";
 type Sort = "alpha" | "total" | "bank" | "month";
 
-const STATUS: Record<Status, { label: string; color: string; text: string }> = {
-  hit: { label: "Meta batida", color: "#43d0b4", text: "text-teal" },
-  covered: { label: "Banco cobre", color: "#fbbf24", text: "text-amber-300" },
-  going: { label: "Em andamento", color: "#6aa8ff", text: "text-blue-300" },
-  risk: { label: "Em risco", color: "#f87171", text: "text-red-400" },
-};
 const POINTS_COLOR = "#43d0b4";
 const DONATIONS_COLOR = "#fbbf24";
 const NEW_COLOR = "#a78bfa";
@@ -62,22 +59,16 @@ function SectionTitle({ icon, children, hint }: { icon?: React.ReactNode; childr
 
 /** Troca entre o painel e a imagem (a imagem é a que vai para o Discord). */
 export function BoardViewTabs({ view, onChange }: { view: "painel" | "imagem"; onChange: (v: "painel" | "imagem") => void }) {
-  const tab = (id: "painel" | "imagem", label: string) => (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={view === id}
-      onClick={() => onChange(id)}
-      className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${view === id ? "bg-gold text-ink" : "text-muted hover:text-fg"}`}
-    >
-      {label}
-    </button>
-  );
   return (
-    <div role="tablist" aria-label="Como ver o quadro" className="inline-flex gap-1 rounded-xl border border-line bg-panel p-1">
-      {tab("painel", "Painel")}
-      {tab("imagem", "Imagem para o Discord")}
-    </div>
+    <Tabs
+      label="Como ver o quadro"
+      items={[
+        { id: "painel", label: "Painel" },
+        { id: "imagem", label: "Imagem para o Discord" },
+      ]}
+      value={view}
+      onChange={onChange}
+    />
   );
 }
 
@@ -217,7 +208,7 @@ export function GuildDashboard({ board, highlightName, onSelectMember }: Props) 
   return (
     <div className="space-y-5">
       {/* Faixa da guilda */}
-      <section className="overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-[#1c2748] via-panel to-ink p-5 sm:p-6">
+      <section className="overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-[#1c2748] via-panel to-ink p-5 shadow-card sm:p-6">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/guild/emblem.png" alt="" className="size-16 shrink-0 rounded-full border-2 border-gold/60 bg-ink object-cover" />
@@ -246,15 +237,15 @@ export function GuildDashboard({ board, highlightName, onSelectMember }: Props) 
       </section>
 
       {/* Três indicadores */}
-      <section className="grid gap-4 lg:grid-cols-3">
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card>
           <SectionTitle icon={<Target className="size-4 text-teal" aria-hidden />}>Meta da semana</SectionTitle>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-4">
             <Donut slices={slices} label={`${counts.hit} de ${rows.length} membros bateram a meta da semana`}>
               <span className="text-3xl font-bold leading-none tabular-nums">{counts.hit}</span>
               <span className="mt-1 text-xs text-muted">de {rows.length}</span>
             </Donut>
-            <ul className="min-w-0 flex-1 space-y-1.5 text-sm">
+            <ul className="min-w-0 flex-1 basis-36 space-y-1.5 text-sm">
               {(Object.keys(STATUS) as Status[]).map((s) => (
                 <li key={s}>
                   <button type="button" onClick={() => goFilter(s)} className="flex w-full items-center gap-2 rounded-md px-1 py-0.5 text-left hover:bg-raised">
@@ -319,7 +310,7 @@ export function GuildDashboard({ board, highlightName, onSelectMember }: Props) 
       )}
 
       {/* Pódio e destaques */}
-      <section className="grid gap-4 lg:grid-cols-5">
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <SectionTitle icon={<Trophy className="size-4 text-gold" aria-hidden />} hint="pontos da semana">
             Pódio
@@ -331,7 +322,7 @@ export function GuildDashboard({ board, highlightName, onSelectMember }: Props) 
               const m = MEDALS[i]!;
               const heights = ["h-32", "h-24", "h-20"];
               return (
-                <button key={r.name} type="button" onClick={() => onSelectMember(r.name)} className="flex w-28 flex-col items-center text-center sm:w-36" aria-label={`${m.label} lugar: ${r.name}, ${r.total} pontos`}>
+                <button key={r.name} type="button" onClick={() => onSelectMember(r.name)} className="flex min-w-0 max-w-36 flex-1 flex-col items-center text-center" aria-label={`${m.label} lugar: ${r.name}, ${r.total} pontos`}>
                   <span className="mb-2 flex size-12 items-center justify-center rounded-full border-[3px] bg-ink text-sm font-bold" style={{ borderColor: m.ring, color: m.ring }}>
                     {initials(r.name)}
                   </span>
@@ -368,7 +359,7 @@ export function GuildDashboard({ board, highlightName, onSelectMember }: Props) 
       </section>
 
       {/* Gráficos */}
-      <section className="grid gap-4 lg:grid-cols-5">
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         {weekBars.length > 0 && (
           <Card className="lg:col-span-3">
             <SectionTitle hint="pontos de todos os membros por semana">
@@ -407,7 +398,7 @@ export function GuildDashboard({ board, highlightName, onSelectMember }: Props) 
           <h3 className="text-lg font-semibold">Todos os membros</h3>
           <label className="flex items-center gap-2 text-sm text-muted">
             Ordenar por
-            <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="rounded-lg border border-line bg-raised px-3 py-1.5 text-sm text-fg">
+            <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="min-h-10 rounded-lg border border-line bg-sunken px-3 py-1.5 text-sm text-fg">
               <option value="alpha">Nome (por cargo)</option>
               <option value="total">Pontos da semana</option>
               <option value="bank">Banco</option>
@@ -418,17 +409,9 @@ export function GuildDashboard({ board, highlightName, onSelectMember }: Props) 
 
         <div role="group" aria-label="Filtrar membros" className="flex flex-wrap gap-2">
           {filters.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={filter === f.id}
-              onClick={() => setFilter(f.id)}
-              className={`flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition-colors ${filter === f.id ? "border-gold bg-gold/15 text-fg" : "border-line bg-panel text-muted hover:border-gold/50 hover:text-fg"}`}
-            >
-              <span className="size-2.5 rounded-full" style={{ background: f.color }} />
+            <FilterChip key={f.id} pressed={filter === f.id} onClick={() => setFilter(f.id)} dot={f.color} count={f.n}>
               {f.label}
-              <b className="tabular-nums">{f.n}</b>
-            </button>
+            </FilterChip>
           ))}
         </div>
 
@@ -463,9 +446,7 @@ export function GuildDashboard({ board, highlightName, onSelectMember }: Props) 
         )}
 
         {(visible === null ? board.sections.every((s) => s.members.every((r) => !(filter === "all" ? true : filter === "new" ? r.isNew : statusOf(r) === filter))) : visible.length === 0) && (
-          <p className="flex items-center gap-2 rounded-xl border border-line bg-panel px-4 py-6 text-sm text-muted">
-            <TriangleAlert className="size-4" aria-hidden /> Ninguém nesse filtro.
-          </p>
+          <EmptyState icon={UserSearch} title="Ninguém nesse filtro" description="Escolha outra situação para ver os membros." />
         )}
       </section>
     </div>

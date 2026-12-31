@@ -2,9 +2,12 @@
 
 import { useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Clipboard, Download, FolderInput, Trash2, Undo2, Upload, Users } from "lucide-react";
+import { Clipboard, Download, FileSearch, FolderInput, Trash2, Undo2, Upload, Users } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { buttonClass as buttonStyles } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Notice } from "@/components/ui/Notice";
 import { GuildBankPanel } from "@/components/guild/GuildBankPanel";
 import { GuildBoardCanvas } from "@/components/guild/GuildBoardCanvas";
 import { BoardViewTabs, GuildDashboard } from "@/components/guild/GuildDashboard";
@@ -31,8 +34,7 @@ type Props = {
   canSave: boolean;
 };
 
-const buttonClass =
-  "inline-flex items-center gap-2 rounded-lg border border-line bg-raised px-3.5 py-2 text-sm font-medium transition-colors hover:border-gold/50 hover:text-gold disabled:cursor-not-allowed disabled:opacity-50";
+const buttonClass = buttonStyles("secondary");
 
 function formatDate(exportedAt: string): string {
   const d = parseExportedAt(exportedAt);
@@ -229,7 +231,7 @@ export function GuildBoard({ current, previous, currentFile, files, history, joi
                 setMessage(null);
                 router.push(`/quadro-guilda?arquivo=${encodeURIComponent(e.target.value)}`);
               }}
-              className="w-full rounded-lg border border-line bg-raised px-3 py-2.5 text-sm text-fg"
+              className="w-full min-h-10 rounded-lg border border-line bg-sunken px-3 py-2 text-sm text-fg"
             >
               {local && <option value="">Arquivo enviado: {local.name}</option>}
               {files.map((f) => (
@@ -258,7 +260,7 @@ export function GuildBoard({ current, previous, currentFile, files, history, joi
             </button>
           )}
           {!local && canSave && currentSource === "banco" && (
-            <button type="button" onClick={handleDelete} disabled={saving} className={buttonClass}>
+            <button type="button" onClick={handleDelete} disabled={saving} className={buttonStyles("danger")}>
               <Trash2 className="size-4" aria-hidden /> Apagar do banco
             </button>
           )}
@@ -278,12 +280,7 @@ export function GuildBoard({ current, previous, currentFile, files, history, joi
       </Card>
 
       <div aria-live="polite" className="min-h-5 text-sm">
-        {message && (
-          <p className={message.tone === "ok" ? "flex items-center gap-2 text-teal" : "text-red-400"}>
-            {message.tone === "ok" && <Check className="size-4" aria-hidden />}
-            {message.text}
-          </p>
-        )}
+        {message && <Notice tone={message.tone === "ok" ? "success" : "error"}>{message.text}</Notice>}
       </div>
 
       {active && board ? (
@@ -314,13 +311,16 @@ export function GuildBoard({ current, previous, currentFile, files, history, joi
           <MemberHistoryDialog name={selected} board={board} history={history} onClose={() => setSelected(null)} />
         </>
       ) : (
-        <Card className="px-6 py-12 text-center">
-          <h2 className="text-lg font-medium">Nenhuma exportação encontrada</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-            Use “Enviar JSON” para mandar a exportação da guilda: ela é salva sozinha. Também dá para colocar o arquivo na pasta{" "}
-            <code className="rounded bg-raised px-1.5 py-0.5">data/guild</code> do projeto.
-          </p>
-        </Card>
+        <EmptyState
+          icon={FileSearch}
+          title="Nenhuma exportação encontrada"
+          description={
+            <>
+              Use “Enviar JSON” para mandar a exportação da guilda: ela é salva sozinha. Também dá para colocar o arquivo na pasta{" "}
+              <code className="rounded bg-raised px-1.5 py-0.5">data/guild</code> do projeto.
+            </>
+          }
+        />
       )}
     </div>
   );
