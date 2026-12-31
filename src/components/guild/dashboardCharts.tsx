@@ -1,4 +1,7 @@
-import type { ReactNode } from "react";
+"use client";
+
+/** Peças básicas dos gráficos: rosca, tooltip, seletor e legenda. Sem biblioteca externa. */
+import { useCallback, useEffect, useState, type FocusEvent, type PointerEvent, type ReactNode } from "react";
 
 export type Slice = { value: number; color: string; label: string };
 
@@ -40,51 +43,88 @@ export function Donut({ slices, size = 136, stroke = 16, label, children }: { sl
   );
 }
 
-export type WeekBar = { label: string; value: number; open: boolean };
+type Tip = { x: number; y: number; content: ReactNode };
 
-const BAR_COLORS = {
-  hit: "from-teal to-teal/50",
-  below: "from-info to-info/40",
-  open: "from-gold to-gold/45",
-} as const;
+/**
+ * Tooltip que aparece ao passar o mouse, focar pelo teclado ou tocar.
+ * Uso: `<button {...bind(<>texto</>)}>` e `{tooltip}` uma vez no gráfico.
+ */
+export function useTooltip() {
+  const [tip, setTip] = useState<Tip | null>(null);
 
-/** Barras por semana, com a linha da meta. Em HTML, para o texto continuar legível no celular. */
-export function WeekBars({ bars, goal }: { bars: WeekBar[]; goal: number }) {
-  const max = Math.max(goal, ...bars.map((b) => b.value), 1) * 1.12;
-  const percent = (v: number) => `${(v / max) * 100}%`;
-  const kind = (b: WeekBar) => (b.open ? "open" : b.value >= goal ? "hit" : "below");
+  const bind = useCallback((content: ReactNode) => {
+    const show = (e: PointerEvent<HTMLElement> | FocusEvent<HTMLElement>) => {
+      const box = e.currentTarget.getBoundingClientRect();
+      // Nunca deixa o balão sair pelos lados da tela.
+      const half = Math.min(112, window.innerWidth / 2 - 8);
+      const x = Math.min(window.innerWidth - half - 8, Math.max(half + 8, box.left + box.width / 2));
+      setTip({ x, y: box.top, content });
+    };
+    return { onPointerEnter: show, onFocus: show, onPointerLeave: () => setTip(null), onBlur: () => setTip(null) };
+  }, []);
 
-  return (
-    <div className="flex flex-1 flex-col">
-      <p className="mb-6 flex items-center gap-2 text-xs text-gold">
-        <span aria-hidden className="w-5 border-t-2 border-dashed border-gold" />
-        meta da guilda: {goal}
-      </p>
-      <div className="relative min-h-48 flex-1 border-b border-line">
-        <div aria-hidden className="absolute inset-x-0 border-t-2 border-dashed border-gold/70" style={{ bottom: percent(goal) }} />
-        <ul className="absolute inset-0 flex items-end justify-around gap-2" aria-label="Pontos da guilda em cada semana do mês">
-          {bars.map((b, i) => (
-            <li key={`${b.label}-${i}`} className="relative flex h-full max-w-16 flex-1 items-end">
-              <span className={`block min-h-0.5 w-full rounded-t-lg bg-gradient-to-b ${BAR_COLORS[kind(b)]}`} style={{ height: percent(b.value) }} />
-              <span className="absolute inset-x-0 mb-1 text-center text-sm font-bold tabular-nums" style={{ bottom: percent(b.value) }}>
-                <span className="rounded bg-panel px-1">{Math.round(b.value)}</span>
-              </span>
-              <span className="sr-only">
-                Semana de {b.label}
-                {b.open ? ", em andamento" : ""}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div aria-hidden className="mt-1.5 flex justify-around gap-2 text-center text-xs">
-        {bars.map((b, i) => (
-          <span key={`${b.label}-${i}`} className="max-w-16 flex-1">
-            {b.label}
-            {b.open && <span className="block text-[11px] leading-tight text-gold">em andamento</span>}
-          </span>
-        ))}
-      </div>
+  useEffect(() => {
+    if (!tip) return;
+    const hide = () => setTip(null);
+    window.addEventListener("scroll", hide, true);
+    return () => window.removeEventListener("scroll", hide, true);
+  }, [tip]);
+
+  const below = tip !== null && tip.y < 160; // sem espaço em cima: abre para baixo
+  const tooltip = tip && (
+    <div
+      role="tooltip"
+      className={`pointer-events-none fixed z-50 w-56 -translate-x-1/2 rounded-xl border border-line-strong bg-raised px-3 py-2 text-xs shadow-pop ${below ? "translate-y-10" : "-translate-y-[calc(100%+0.5rem)]"}`}
+      style={{ left: tip.x, top: tip.y }}
+    >
+      {tip.content}
     </div>
+  );
+
+  return { bind, tooltip };
+}
+
+/** Linha "nome ... valor" dentro do tooltip e dos detalhes. */
+export function TipRow({ label, value, color }: { label: string; value: ReactNode; color?: string }) {
+  return (
+    <span className="flex items-center justify-between gap-3 py-0.5">
+      <span className="flex items-center gap-1.5 text-muted">
+        {color && <span aria-hidden className="size-2 rounded-full" style={{ background: color }} />}
+        {label}
+      </span>
+      <b className="tabular-nums text-fg">{value}</b>
+    </span>
+  );
+}
+
+/** Seletor de poucas opções (período, métrica...). */
+export function Toggle<T extends string>({ label, options, value, onChange }: { label: string; options: readonly { id: T; label: string }[]; value: T; onChange: (id: T) => void }) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex flex-wrap gap-1 rounded-lg border border-line bg-sunken p-1">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          aria-pressed={value === o.id}
+          onClick={() => onChange(o.id)}
+          className={`min-h-8 rounded-md px-3 text-xs font-semibold transition-colors ${value === o.id ? "bg-raised text-gold ring-1 ring-gold/40" : "text-muted hover:text-fg"}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Legend({ items }: { items: { label: string; color: string; line?: boolean }[] }) {
+  return (
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+      {items.map((i) => (
+        <li key={i.label} className="flex items-center gap-1.5">
+          <span aria-hidden className={i.line ? "w-4 border-t-2 border-dashed" : "size-2.5 rounded-full"} style={i.line ? { borderColor: i.color } : { background: i.color }} />
+          {i.label}
+        </li>
+      ))}
+    </ul>
   );
 }

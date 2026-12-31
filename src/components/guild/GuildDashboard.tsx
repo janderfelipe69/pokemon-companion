@@ -1,18 +1,19 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BarChart3 } from "lucide-react";
 import { Tabs } from "@/components/ui/Tabs";
 import type { MemberStatus } from "@/config/guildStatus";
+import type { BankSource } from "@/lib/guild/bank";
 import { GUILD_RULES, type Board, type BoardRow } from "@/lib/guild/board";
-import { WeekBars, type WeekBar } from "./dashboardCharts";
+import { AnalysisPanel } from "./charts/AnalysisPanel";
+import type { Selection } from "./charts/types";
 import { DashboardHeader } from "./dashboard/DashboardHeader";
 import { Distribution } from "./dashboard/Distribution";
-import { Highlights, TopBanks } from "./dashboard/Highlights";
+import { Highlights } from "./dashboard/Highlights";
 import { Indicators } from "./dashboard/Indicators";
 import { MemberRanking } from "./dashboard/MemberRanking";
 import { Podium } from "./dashboard/Podium";
-import { Panel, byName, fmtDay, statusOf, type Filter } from "./dashboard/shared";
+import { byName, statusOf, type Filter } from "./dashboard/shared";
 
 /** Troca entre o painel e a imagem (a imagem é a que vai para o Discord). */
 export function BoardViewTabs({ view, onChange }: { view: "painel" | "imagem"; onChange: (v: "painel" | "imagem") => void }) {
@@ -31,17 +32,20 @@ export function BoardViewTabs({ view, onChange }: { view: "painel" | "imagem"; o
 
 type Props = {
   board: Board;
+  /** As exportações conhecidas (as mesmas do banco de pontos), para os gráficos por semana. */
+  history: BankSource[];
   /** Linha dessa pessoa fica destacada. */
   highlightName?: string;
   onSelectMember: (name: string) => void;
 };
 
 /** Painel do quadro da guilda, o mesmo para a administração e para os membros. */
-export function GuildDashboard({ board, highlightName, onSelectMember }: Props) {
+export function GuildDashboard({ board, history, highlightName, onSelectMember }: Props) {
   const R = GUILD_RULES;
   const rows = board.rows;
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
+  const [selection, setSelection] = useState<Selection | null>(null);
 
   const counts = useMemo(() => {
     const c: Record<MemberStatus, number> = { hit: 0, covered: 0, going: 0, risk: 0 };
@@ -56,26 +60,24 @@ export function GuildDashboard({ board, highlightName, onSelectMember }: Props) 
 
   const podium = useMemo(() => [...rows].sort((a, b) => b.total - a.total || byName(a, b)).slice(0, 3), [rows]);
   const topMonth = useMemo(() => rows.reduce<BoardRow | null>((best, r) => (!best || r.monthTotal > best.monthTotal ? r : best), null), [rows]);
-  const topBanks = useMemo(() => [...rows].filter((r) => r.bank > 0).sort((a, b) => b.bank - a.bank || byName(a, b)).slice(0, 6), [rows]);
   const newcomers = useMemo(() => rows.filter((r) => r.isNew), [rows]);
 
-  const weekBars = useMemo<WeekBar[]>(() => {
-    const bank = board.bank;
-    if (!bank) return [];
-    const bars: WeekBar[] = bank.closedWeeks.map((w) => {
-      let total = 0;
-      for (const m of bank.byMember.values()) total += m.weeks.find((x) => x.start === w.start)?.total ?? 0;
-      return { label: fmtDay(w.start), value: total, open: false };
-    });
-    bars.push({ label: fmtDay(bank.currentWeek.start), value: rows.reduce((a, r) => a + r.total, 0), open: true });
-    return bars;
-  }, [board.bank, rows]);
+  const goToRanking = () => document.getElementById("ranking-guilda")?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   /** Filtra o ranking e leva até ele. */
   const show = (next: Filter) => {
     setFilter(next);
     setQuery("");
-    document.getElementById("ranking-guilda")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setSelection(null);
+    goToRanking();
+  };
+
+  /** Um recorte escolhido num gráfico: mostra só essas pessoas no ranking. */
+  const select = (next: Selection) => {
+    setSelection(next);
+    setFilter("all");
+    setQuery("");
+    goToRanking();
   };
 
   return (
@@ -98,37 +100,27 @@ export function GuildDashboard({ board, highlightName, onSelectMember }: Props) 
         onShow={show}
       />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-        <Distribution
-          counts={counts}
-          total={rows.length}
-          newcomers={newcomers}
-          newMemberDays={R.newMemberDays}
-          className={weekBars.length > 0 ? "lg:col-span-3" : "lg:col-span-5"}
-          onShow={show}
-          onSelectMember={onSelectMember}
-        />
-        {weekBars.length > 0 && (
-          <Panel title="Semana a semana" hint="pontos de todos os membros" icon={<BarChart3 className="size-4 text-info" aria-hidden />} className="flex flex-col lg:col-span-2">
-            <WeekBars bars={weekBars} goal={rows.length * R.goal} />
-          </Panel>
-        )}
+      <AnalysisPanel board={board} history={history} onSelect={select} onSelectMember={onSelectMember} />
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Distribution counts={counts} total={rows.length} newcomers={newcomers} newMemberDays={R.newMemberDays} onShow={show} onSelectMember={onSelectMember} />
+        <Highlights board={board} topMonth={topMonth} monthGoal={R.monthGoal} onSelectMember={onSelectMember} />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-        <Podium rows={podium} className="lg:col-span-3" onSelectMember={onSelectMember} />
-        <Highlights board={board} topMonth={topMonth} monthGoal={R.monthGoal} className="lg:col-span-2" onSelectMember={onSelectMember} />
-      </div>
-
-      <TopBanks rows={topBanks} onSelectMember={onSelectMember} />
+      <Podium rows={podium} onSelectMember={onSelectMember} />
 
       <MemberRanking
         board={board}
         counts={counts}
         filter={filter}
-        onFilter={setFilter}
+        onFilter={(next) => {
+          setFilter(next);
+          setSelection(null);
+        }}
         query={query}
         onQuery={setQuery}
+        selection={selection}
+        onClearSelection={() => setSelection(null)}
         highlightName={highlightName}
         onSelectMember={onSelectMember}
       />

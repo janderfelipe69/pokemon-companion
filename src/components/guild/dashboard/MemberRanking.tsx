@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, UserSearch } from "lucide-react";
+import { ChevronRight, UserSearch, X } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterChip } from "@/components/ui/FilterChip";
 import { SearchField } from "@/components/ui/SearchField";
 import { SelectField } from "@/components/ui/SelectField";
 import { MEMBER_STATUS, type MemberStatus } from "@/config/guildStatus";
 import { GUILD_RULES, type Board, type BoardRow } from "@/lib/guild/board";
+import type { Selection } from "../charts/types";
 import { Avatar, DONATIONS_COLOR, NEW_COLOR, POINTS_COLOR, byName, fmtDay, sameName, signed, statusOf, type Filter, type Sort } from "./shared";
 
 /** Colunas da lista em telas largas (o cabeçalho e as linhas usam as mesmas). */
@@ -22,24 +23,28 @@ type Props = {
   onFilter: (filter: Filter) => void;
   query: string;
   onQuery: (query: string) => void;
+  /** Recorte vindo de um gráfico. */
+  selection: Selection | null;
+  onClearSelection: () => void;
   highlightName?: string;
   onSelectMember: (name: string) => void;
 };
 
 /** Lista de todos os membros, com busca, filtro por situação e ordenação. */
-export function MemberRanking({ board, counts, filter, onFilter, query, onQuery, highlightName, onSelectMember }: Props) {
+export function MemberRanking({ board, counts, filter, onFilter, query, onQuery, selection, onClearSelection, highlightName, onSelectMember }: Props) {
   const R = GUILD_RULES;
   const rows = board.rows;
   const [sort, setSort] = useState<Sort>("alpha");
   const scaleMax = Math.max(R.goal * 1.25, ...rows.map((r) => r.total));
 
   const q = searchKey(query);
-  const keep = (r: BoardRow) => (filter === "all" ? true : filter === "new" ? r.isNew : statusOf(r) === filter) && searchKey(r.name).includes(q);
+  const selected = selection ? new Set(selection.names) : null;
+  const keep = (r: BoardRow) => (filter === "all" ? true : filter === "new" ? r.isNew : statusOf(r) === filter) && searchKey(r.name).includes(q) && (!selected || selected.has(r.name));
   const keys: Record<Exclude<Sort, "alpha">, (r: BoardRow) => number> = { total: (r) => r.total, bank: (r) => r.bank, month: (r) => r.monthTotal };
   const list = rows.filter(keep);
   const sorted = sort === "alpha" ? null : [...list].sort((a, b) => keys[sort](b) - keys[sort](a) || byName(a, b));
   // A posição só faz sentido ordenando a guilda inteira.
-  const numbered = sort !== "alpha" && filter === "all" && !q;
+  const numbered = sort !== "alpha" && filter === "all" && !q && !selection;
 
   const filters: { id: Filter; label: string; n: number; color: string }[] = [
     { id: "all", label: "Todos", n: rows.length, color: "#e8ebf3" },
@@ -144,6 +149,13 @@ export function MemberRanking({ board, counts, filter, onFilter, query, onQuery,
           <span className="flex items-center gap-1.5"><span className="h-3 w-0.5 bg-gold" /> meta de {R.goal}</span>
         </p>
       </div>
+
+      {selection && (
+        <button type="button" onClick={onClearSelection} className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-full border border-gold bg-gold/15 px-3.5 py-1.5 text-left text-sm font-medium text-gold">
+          <span className="min-w-0">Do gráfico: {selection.label}</span>
+          <X className="size-4 shrink-0" aria-label="Remover filtro do gráfico" />
+        </button>
+      )}
 
       {list.length === 0 ? (
         <EmptyState icon={UserSearch} title="Ninguém encontrado" description="Tente outro nome ou escolha outra situação." />

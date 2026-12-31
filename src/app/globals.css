@@ -79,6 +79,14 @@ button:not(:disabled), summary {
   .data-table td:first-child { background: var(--color-panel); }
 }
 
+/* ── Gráficos: as barras crescem uma vez, sem exagero ── */
+@media (prefers-reduced-motion: no-preference) {
+  .pb-grow { transform-origin: bottom; animation: pb-grow-y 0.45s ease-out; }
+  .pb-grow-x { transform-origin: left; animation: pb-grow-x 0.45s ease-out; }
+}
+@keyframes pb-grow-y { from { transform: scaleY(0); } }
+@keyframes pb-grow-x { from { transform: scaleX(0); } }
+
 /* ── Animações de Pokébola (todas desligam para quem pede menos movimento) ── */
 @keyframes pb-wiggle {
   0%, 100% { transform: rotate(0); }

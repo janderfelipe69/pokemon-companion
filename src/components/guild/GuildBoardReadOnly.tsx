@@ -98,7 +98,7 @@ export function GuildBoardReadOnly({ current, previous, history, joined, memberN
       <BoardViews
         view={view}
         imageHint="Esta é a imagem para postar no Discord. Toque no nome de um membro para ver o histórico."
-        dashboard={<GuildDashboard board={board} highlightName={myName ?? undefined} onSelectMember={setSelected} />}
+        dashboard={<GuildDashboard board={board} history={history} highlightName={myName ?? undefined} onSelectMember={setSelected} />}
         image={
           <GuildBoardCanvas
             board={board}

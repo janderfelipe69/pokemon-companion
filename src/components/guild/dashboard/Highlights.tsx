@@ -49,30 +49,3 @@ export function Highlights({ board, topMonth, monthGoal, className, onSelectMemb
     </Panel>
   );
 }
-
-/** Os maiores bancos positivos do mês. */
-export function TopBanks({ rows, className, onSelectMember }: { rows: BoardRow[]; className?: string; onSelectMember: (name: string) => void }) {
-  return (
-    <Panel title="Maiores bancos" hint="pontos acima da meta guardados no mês" icon={<PiggyBank className="size-4 text-teal" aria-hidden />} className={className}>
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted">Ninguém tem banco positivo ainda.</p>
-      ) : (
-        <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
-          {rows.map((r) => (
-            <li key={r.name}>
-              <button type="button" onClick={() => onSelectMember(r.name)} className="block w-full rounded-lg text-left hover:bg-raised">
-                <span className="mb-1 flex items-baseline justify-between gap-2 text-sm">
-                  <span className="truncate font-medium">{r.name}</span>
-                  <b className="tabular-nums text-teal">{signed(r.bank)}</b>
-                </span>
-                <span className="block h-2 overflow-hidden rounded-full bg-ink">
-                  <span className="block h-full rounded-full bg-teal" style={{ width: `${(r.bank / rows[0]!.bank) * 100}%` }} />
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Panel>
-  );
-}

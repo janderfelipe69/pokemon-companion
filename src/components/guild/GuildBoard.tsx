@@ -296,7 +296,7 @@ export function GuildBoard({ current, previous, currentFile, files, history, joi
           <BoardViews
             view={view}
             imageHint="Esta é a imagem para postar no Discord. Toque no nome de um membro para ver o histórico."
-            dashboard={<GuildDashboard board={board} onSelectMember={setSelected} />}
+            dashboard={<GuildDashboard board={board} history={history} onSelectMember={setSelected} />}
             image={
               <GuildBoardCanvas
                 board={board}
