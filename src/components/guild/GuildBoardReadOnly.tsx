@@ -5,10 +5,12 @@ import { Clipboard, Download, History, Hourglass } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { buttonClass as buttonStyles } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { fieldClass, fieldLabelClass } from "@/components/ui/field";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Notice } from "@/components/ui/Notice";
 import { GuildBoardCanvas } from "@/components/guild/GuildBoardCanvas";
-import { BoardViewTabs, GuildDashboard } from "@/components/guild/GuildDashboard";
+import { BoardStatusBar, BoardViews, type BoardView } from "@/components/guild/BoardChrome";
+import { GuildDashboard } from "@/components/guild/GuildDashboard";
 import { MemberHistoryDialog } from "@/components/guild/MemberHistoryDialog";
 import { useBoardImage } from "@/components/guild/useBoardImage";
 import type { BankSource } from "@/lib/guild/bank";
@@ -42,7 +44,7 @@ function formatDate(exportedAt: string): string {
 export function GuildBoardReadOnly({ current, previous, history, joined, memberName }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [view, setView] = useState<"painel" | "imagem">("painel");
+  const [view, setView] = useState<BoardView>("painel");
   const board = useMemo(() => (current ? computeBoard(current, previous, history, joined) : null), [current, previous, history, joined]);
   const image = useBoardImage(canvasRef, current?.guild ?? "guilda", current?.exportedAt ?? "");
 
@@ -58,16 +60,11 @@ export function GuildBoardReadOnly({ current, previous, history, joined, memberN
   return (
     <div className="space-y-4">
       <Card className="flex flex-wrap items-end gap-3">
-        <div className="min-w-0 flex-1 basis-56">
-          <label htmlFor="history-member" className="mb-1 block text-xs text-muted">
+        <div className="min-w-0 flex-1 basis-56 lg:max-w-md">
+          <label htmlFor="history-member" className={fieldLabelClass}>
             Ver histórico de
           </label>
-          <select
-            id="history-member"
-            value=""
-            onChange={(e) => e.target.value && setSelected(e.target.value)}
-            className="w-full min-h-10 rounded-lg border border-line bg-sunken px-3 py-2 text-sm"
-          >
+          <select id="history-member" value="" onChange={(e) => e.target.value && setSelected(e.target.value)} className={fieldClass}>
             <option value="">Escolha um membro…</option>
             {names.map((n) => (
               <option key={n} value={n}>
@@ -89,26 +86,20 @@ export function GuildBoardReadOnly({ current, previous, history, joined, memberN
         </button>
       </Card>
 
-      <div aria-live="polite" className="min-h-5 text-sm">
+      <div aria-live="polite" className="text-sm">
         {image.message && <Notice tone={image.message.tone === "ok" ? "success" : "error"}>{image.message.text}</Notice>}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
-          <Badge tone="teal">Última atualização</Badge>
-          <span>{formatDate(current.exportedAt)}</span>
-        </div>
-        <BoardViewTabs view={view} onChange={setView} />
-      </div>
+      <BoardStatusBar view={view} onChange={setView}>
+        <Badge tone="teal">Última atualização</Badge>
+        <span>{formatDate(current.exportedAt)}</span>
+      </BoardStatusBar>
 
-      <div className={view === "painel" ? "" : "hidden"}>
-        <GuildDashboard board={board} highlightName={myName ?? undefined} onSelectMember={setSelected} />
-      </div>
-
-      {/* A imagem fica montada (escondida no painel) para o "Baixar PNG" e o "Copiar imagem" funcionarem nas duas telas. */}
-      <div className={view === "imagem" ? "space-y-2" : "hidden"}>
-        <p className="text-sm text-muted">Esta é a imagem para postar no Discord. Toque no nome de um membro para ver o histórico.</p>
-        <div className="overflow-hidden rounded-xl border border-line">
+      <BoardViews
+        view={view}
+        imageHint="Esta é a imagem para postar no Discord. Toque no nome de um membro para ver o histórico."
+        dashboard={<GuildDashboard board={board} highlightName={myName ?? undefined} onSelectMember={setSelected} />}
+        image={
           <GuildBoardCanvas
             board={board}
             canvasRef={canvasRef}
@@ -116,8 +107,8 @@ export function GuildBoardReadOnly({ current, previous, history, joined, memberN
             onSelectMember={setSelected}
             ariaLabel={`Progresso semanal da guilda ${current.guild}: ${board.totals.guild} pontos no total e ${board.totals.risk} membros em risco.`}
           />
-        </div>
-      </div>
+        }
+      />
 
       <MemberHistoryDialog name={selected} board={board} history={history} onClose={() => setSelected(null)} />
     </div>

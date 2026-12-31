@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 export type Slice = { value: number; color: string; label: string };
 
@@ -13,7 +13,7 @@ export function Donut({ slices, size = 136, stroke = 16, label, children }: { sl
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} className="-rotate-90" role="img" aria-label={label}>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#1b2133" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-ink)" strokeWidth={stroke} />
         {total > 0 &&
           visible.map((s) => {
             const len = (s.value / total) * c;
@@ -42,62 +42,49 @@ export function Donut({ slices, size = 136, stroke = 16, label, children }: { sl
 
 export type WeekBar = { label: string; value: number; open: boolean };
 
-const GRADIENTS = {
-  hit: ["#43d0b4", "#1d8b79"],
-  below: ["#6aa8ff", "#3a66c9"],
-  open: ["#f6c565", "#c4871a"],
+const BAR_COLORS = {
+  hit: "from-teal to-teal/50",
+  below: "from-info to-info/40",
+  open: "from-gold to-gold/45",
 } as const;
 
-/** Barras por semana, com a linha da meta. */
+/** Barras por semana, com a linha da meta. Em HTML, para o texto continuar legível no celular. */
 export function WeekBars({ bars, goal }: { bars: WeekBar[]; goal: number }) {
-  const uid = useId().replace(/:/g, "");
-  const W = 560;
-  const H = 240;
-  const padX = 14;
-  const padTop = 30;
-  const padBottom = 46;
-  const base = H - padBottom;
   const max = Math.max(goal, ...bars.map((b) => b.value), 1) * 1.12;
-  const step = (W - padX * 2) / Math.max(1, bars.length);
-  const bw = Math.min(70, step * 0.62);
-  const y = (v: number) => padTop + (base - padTop) * (1 - v / max);
+  const percent = (v: number) => `${(v / max) * 100}%`;
   const kind = (b: WeekBar) => (b.open ? "open" : b.value >= goal ? "hit" : "below");
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Pontos da guilda em cada semana do mês">
-      <defs>
-        {(Object.keys(GRADIENTS) as (keyof typeof GRADIENTS)[]).map((k) => (
-          <linearGradient key={k} id={`${uid}-${k}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={GRADIENTS[k][0]} />
-            <stop offset="100%" stopColor={GRADIENTS[k][1]} />
-          </linearGradient>
-        ))}
-      </defs>
-      <line x1={padX} x2={W - padX} y1={base} y2={base} stroke="#262d42" />
-      <line x1={padX} x2={W - padX} y1={y(goal)} y2={y(goal)} stroke="#f2b84b" strokeWidth={1.5} strokeDasharray="6 5" opacity={0.8} />
-      <text x={W - padX} y={y(goal) - 6} textAnchor="end" fontSize={12} fill="#f2b84b">
+    <div className="flex flex-1 flex-col">
+      <p className="mb-6 flex items-center gap-2 text-xs text-gold">
+        <span aria-hidden className="w-5 border-t-2 border-dashed border-gold" />
         meta da guilda: {goal}
-      </text>
-      {bars.map((b, i) => {
-        const x = padX + step * i + (step - bw) / 2;
-        const top = y(b.value);
-        return (
-          <g key={`${b.label}-${i}`}>
-            <rect x={x} y={top} width={bw} height={Math.max(2, base - top)} rx={9} fill={`url(#${uid}-${kind(b)})`} />
-            <text x={x + bw / 2} y={top - 8} textAnchor="middle" fontSize={14} fontWeight={700} fill="#e8ebf3">
-              {Math.round(b.value)}
-            </text>
-            <text x={x + bw / 2} y={base + 18} textAnchor="middle" fontSize={13} fill="#c4cadb">
-              {b.label}
-            </text>
-            {b.open && (
-              <text x={x + bw / 2} y={base + 35} textAnchor="middle" fontSize={11} fill="#f2b84b">
-                em andamento
-              </text>
-            )}
-          </g>
-        );
-      })}
-    </svg>
+      </p>
+      <div className="relative min-h-48 flex-1 border-b border-line">
+        <div aria-hidden className="absolute inset-x-0 border-t-2 border-dashed border-gold/70" style={{ bottom: percent(goal) }} />
+        <ul className="absolute inset-0 flex items-end justify-around gap-2" aria-label="Pontos da guilda em cada semana do mês">
+          {bars.map((b, i) => (
+            <li key={`${b.label}-${i}`} className="relative flex h-full max-w-16 flex-1 items-end">
+              <span className={`block min-h-0.5 w-full rounded-t-lg bg-gradient-to-b ${BAR_COLORS[kind(b)]}`} style={{ height: percent(b.value) }} />
+              <span className="absolute inset-x-0 mb-1 text-center text-sm font-bold tabular-nums" style={{ bottom: percent(b.value) }}>
+                <span className="rounded bg-panel px-1">{Math.round(b.value)}</span>
+              </span>
+              <span className="sr-only">
+                Semana de {b.label}
+                {b.open ? ", em andamento" : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div aria-hidden className="mt-1.5 flex justify-around gap-2 text-center text-xs">
+        {bars.map((b, i) => (
+          <span key={`${b.label}-${i}`} className="max-w-16 flex-1">
+            {b.label}
+            {b.open && <span className="block text-[11px] leading-tight text-gold">em andamento</span>}
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }

@@ -6,11 +6,13 @@ import { Clipboard, Download, FileSearch, FolderInput, Trash2, Undo2, Upload, Us
 import { Badge } from "@/components/ui/Badge";
 import { buttonClass as buttonStyles } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { fieldClass, fieldLabelClass } from "@/components/ui/field";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Notice } from "@/components/ui/Notice";
 import { GuildBankPanel } from "@/components/guild/GuildBankPanel";
 import { GuildBoardCanvas } from "@/components/guild/GuildBoardCanvas";
-import { BoardViewTabs, GuildDashboard } from "@/components/guild/GuildDashboard";
+import { BoardStatusBar, BoardViews, type BoardView } from "@/components/guild/BoardChrome";
+import { GuildDashboard } from "@/components/guild/GuildDashboard";
 import { MemberHistoryDialog } from "@/components/guild/MemberHistoryDialog";
 import { computeBoard, parseExportedAt } from "@/lib/guild/board";
 import { describeRoster, type RosterSync } from "@/lib/guild/rosterLogic";
@@ -50,7 +52,7 @@ export function GuildBoard({ current, previous, currentFile, files, history, joi
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [view, setView] = useState<"painel" | "imagem">("painel");
+  const [view, setView] = useState<BoardView>("painel");
   const [local, setLocal] = useState<{ data: GuildExport; name: string } | null>(null);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -217,10 +219,10 @@ export function GuildBoard({ current, previous, currentFile, files, history, joi
 
   return (
     <div className="space-y-4">
-      <Card className="flex flex-wrap items-end gap-x-6 gap-y-4">
+      <Card className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         {files.length > 0 && (
-          <div className="min-w-0 grow basis-64">
-            <label htmlFor="guild-file" className="mb-1.5 block text-xs text-muted">
+          <div className="min-w-0 grow basis-64 lg:max-w-md">
+            <label htmlFor="guild-file" className={fieldLabelClass}>
               Exportações salvas
             </label>
             <select
@@ -231,7 +233,7 @@ export function GuildBoard({ current, previous, currentFile, files, history, joi
                 setMessage(null);
                 router.push(`/quadro-guilda?arquivo=${encodeURIComponent(e.target.value)}`);
               }}
-              className="w-full min-h-10 rounded-lg border border-line bg-sunken px-3 py-2 text-sm text-fg"
+              className={fieldClass}
             >
               {local && <option value="">Arquivo enviado: {local.name}</option>}
               {files.map((f) => (
@@ -279,33 +281,31 @@ export function GuildBoard({ current, previous, currentFile, files, history, joi
         </div>
       </Card>
 
-      <div aria-live="polite" className="min-h-5 text-sm">
+      <div aria-live="polite" className="text-sm">
         {message && <Notice tone={message.tone === "ok" ? "success" : "error"}>{message.text}</Notice>}
       </div>
 
       {active && board ? (
         <>
-          <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+          <BoardStatusBar view={view} onChange={setView}>
             <Badge tone={local ? "gold" : "teal"}>{local ? "Arquivo enviado (não salvo)" : currentSource === "banco" ? "Salva no banco de dados" : "Pasta data/guild"}</Badge>
             <span>Exportado em {formatDate(active.exportedAt)}</span>
             {!local && !previous && files.length > 0 && <span>· sem exportação anterior para comparar níveis</span>}
             {local && <span>· ainda não foi salvo: mostra o quadro nesta data. Clique em Salvar para entrar no banco de pontos.</span>}
-          </div>
-          <BoardViewTabs view={view} onChange={setView} />
-          <div className={view === "painel" ? "" : "hidden"}>
-            <GuildDashboard board={board} onSelectMember={setSelected} />
-          </div>
-          {/* A imagem fica montada (escondida no painel) para o "Baixar PNG" e o "Copiar imagem" funcionarem nas duas telas. */}
-          <div className={view === "imagem" ? "space-y-2" : "hidden"}>
-            <div className="overflow-hidden rounded-xl border border-line">
+          </BoardStatusBar>
+          <BoardViews
+            view={view}
+            imageHint="Esta é a imagem para postar no Discord. Toque no nome de um membro para ver o histórico."
+            dashboard={<GuildDashboard board={board} onSelectMember={setSelected} />}
+            image={
               <GuildBoardCanvas
                 board={board}
                 canvasRef={canvasRef}
                 onSelectMember={setSelected}
                 ariaLabel={`Progresso semanal da guilda ${active.guild}: ${board.totals.guild} pontos no total e ${board.totals.risk} membros em risco.`}
               />
-            </div>
-          </div>
+            }
+          />
           <p className="text-xs text-muted">Clique no nome de um membro para ver o histórico dele. Os membros veem este quadro (só leitura) em /guilda/quadro.</p>
           <GuildBankPanel board={board} />
           <MemberHistoryDialog name={selected} board={board} history={history} onClose={() => setSelected(null)} />
