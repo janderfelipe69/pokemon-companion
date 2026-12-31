@@ -5,6 +5,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import type { MemberStatus } from "@/config/guildStatus";
 import type { BankSource } from "@/lib/guild/bank";
 import { GUILD_RULES, type Board, type BoardRow } from "@/lib/guild/board";
+import { emptyMemberFilters } from "@/lib/guild/memberFilters";
 import { AnalysisPanel } from "./charts/AnalysisPanel";
 import type { Selection } from "./charts/types";
 import { DashboardHeader } from "./dashboard/DashboardHeader";
@@ -13,6 +14,7 @@ import { Highlights } from "./dashboard/Highlights";
 import { Indicators } from "./dashboard/Indicators";
 import { MemberRanking } from "./dashboard/MemberRanking";
 import { Podium } from "./dashboard/Podium";
+import { useMemberFilters } from "./dashboard/useMemberFilters";
 import { byName, statusOf, type Filter } from "./dashboard/shared";
 
 /** Troca entre o painel e a imagem (a imagem é a que vai para o Discord). */
@@ -43,8 +45,7 @@ type Props = {
 export function GuildDashboard({ board, history, highlightName, onSelectMember }: Props) {
   const R = GUILD_RULES;
   const rows = board.rows;
-  const [filter, setFilter] = useState<Filter>("all");
-  const [query, setQuery] = useState("");
+  const memberFilters = useMemberFilters();
   const [selection, setSelection] = useState<Selection | null>(null);
 
   const counts = useMemo(() => {
@@ -64,19 +65,20 @@ export function GuildDashboard({ board, history, highlightName, onSelectMember }
 
   const goToRanking = () => document.getElementById("ranking-guilda")?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-  /** Filtra o ranking e leva até ele. */
+  /** Atalho dos indicadores e da situação: troca os filtros por esse recorte (a ordenação fica). */
   const show = (next: Filter) => {
-    setFilter(next);
-    setQuery("");
+    const filters = emptyMemberFilters();
+    if (next === "new") filters.newOnly = true;
+    else if (next !== "all") filters.statuses = [next];
+    memberFilters.replace(filters);
     setSelection(null);
     goToRanking();
   };
 
   /** Um recorte escolhido num gráfico: mostra só essas pessoas no ranking. */
   const select = (next: Selection) => {
+    memberFilters.replace(emptyMemberFilters());
     setSelection(next);
-    setFilter("all");
-    setQuery("");
     goToRanking();
   };
 
@@ -111,14 +113,7 @@ export function GuildDashboard({ board, history, highlightName, onSelectMember }
 
       <MemberRanking
         board={board}
-        counts={counts}
-        filter={filter}
-        onFilter={(next) => {
-          setFilter(next);
-          setSelection(null);
-        }}
-        query={query}
-        onQuery={setQuery}
+        state={memberFilters}
         selection={selection}
         onClearSelection={() => setSelection(null)}
         highlightName={highlightName}

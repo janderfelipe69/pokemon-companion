@@ -1,17 +1,17 @@
 import type { ReactNode } from "react";
 import type { MemberStatus } from "@/config/guildStatus";
 import type { BoardRow } from "@/lib/guild/board";
+import { statusOf } from "@/lib/guild/memberFilters";
 
 /** Peças e formatações usadas pelas seções do painel. Os cálculos continuam em lib/guild. */
 
 export type Filter = "all" | MemberStatus | "new";
-export type Sort = "alpha" | "total" | "bank" | "month";
 
 export const POINTS_COLOR = "#43d0b4";
 export const DONATIONS_COLOR = "#fbbf24";
 export const NEW_COLOR = "#a78bfa";
 
-export const statusOf = (r: BoardRow): MemberStatus => (r.goalHit ? "hit" : r.covered ? "covered" : r.atRisk ? "risk" : "going");
+export { statusOf };
 export const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 export const fmtDay = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 export const initials = (name: string) =>
