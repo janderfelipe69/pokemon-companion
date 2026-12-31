@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { UsageTracker } from "@/components/home/UsageTracker";
 import { AppShell } from "@/components/layout/AppShell";
 import { GUILD } from "@/config/guild";
 import { getGuildEmblem } from "@/lib/guild/guildEmblem";
@@ -19,6 +20,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="pt-BR">
       <body>
         <AppShell emblem={emblem}>{children}</AppShell>
+        <UsageTracker />
       </body>
     </html>
   );
