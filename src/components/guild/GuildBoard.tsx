@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { GuildBankPanel } from "@/components/guild/GuildBankPanel";
 import { GuildBoardCanvas } from "@/components/guild/GuildBoardCanvas";
+import { BoardViewTabs, GuildDashboard } from "@/components/guild/GuildDashboard";
 import { MemberHistoryDialog } from "@/components/guild/MemberHistoryDialog";
 import { computeBoard, parseExportedAt } from "@/lib/guild/board";
 import { describeRoster, type RosterSync } from "@/lib/guild/rosterLogic";
@@ -47,6 +48,7 @@ export function GuildBoard({ current, previous, currentFile, files, history, joi
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [view, setView] = useState<"painel" | "imagem">("painel");
   const [local, setLocal] = useState<{ data: GuildExport; name: string } | null>(null);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -292,13 +294,20 @@ export function GuildBoard({ current, previous, currentFile, files, history, joi
             {!local && !previous && files.length > 0 && <span>· sem exportação anterior para comparar níveis</span>}
             {local && <span>· ainda não foi salvo: mostra o quadro nesta data. Clique em Salvar para entrar no banco de pontos.</span>}
           </div>
-          <div className="overflow-hidden rounded-xl border border-line">
-            <GuildBoardCanvas
-              board={board}
-              canvasRef={canvasRef}
-              onSelectMember={setSelected}
-              ariaLabel={`Progresso semanal da guilda ${active.guild}: ${board.totals.guild} pontos no total e ${board.totals.risk} membros em risco.`}
-            />
+          <BoardViewTabs view={view} onChange={setView} />
+          <div className={view === "painel" ? "" : "hidden"}>
+            <GuildDashboard board={board} onSelectMember={setSelected} />
+          </div>
+          {/* A imagem fica montada (escondida no painel) para o "Baixar PNG" e o "Copiar imagem" funcionarem nas duas telas. */}
+          <div className={view === "imagem" ? "space-y-2" : "hidden"}>
+            <div className="overflow-hidden rounded-xl border border-line">
+              <GuildBoardCanvas
+                board={board}
+                canvasRef={canvasRef}
+                onSelectMember={setSelected}
+                ariaLabel={`Progresso semanal da guilda ${active.guild}: ${board.totals.guild} pontos no total e ${board.totals.risk} membros em risco.`}
+              />
+            </div>
           </div>
           <p className="text-xs text-muted">Clique no nome de um membro para ver o histórico dele. Os membros veem este quadro (só leitura) em /guilda/quadro.</p>
           <GuildBankPanel board={board} />

@@ -21,7 +21,8 @@ Desenho da imagem: `src/lib/guild/render.ts`.
 O quadro calcula o banco **a partir dos JSONs desta pasta**, sem tabela nova no Supabase:
 
 - O que passa de 60 na semana vai pro banco; semana abaixo de 60 desconta dele. O banco zera todo mês.
-- A semana vai de **segunda a domingo** e pertence ao mês em que **termina** (o domingo).
+- A semana vai de **segunda a domingo** e conta inteira no mês onde cai a **maior parte dos dias** (o mês da quinta-feira).
+  Ex.: 28/12 a 03/01 é toda de dezembro, então o banco de dezembro só zera na semana que começa em 04/01.
   Ex.: a semana de 30/11 a 06/12 é de dezembro.
 - O total final da semana de cada membro é o **maior** valor de pontos e de doações visto nas
   exportações daquela semana (os números só crescem dentro da semana, então exportar logo

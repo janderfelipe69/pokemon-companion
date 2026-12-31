@@ -9,7 +9,8 @@ import { GUILD_RULES } from "./rules";
  *
  * Regras de calendário (as datas do JSON são horário de Brasília, sem fuso):
  *  - a semana vai de segunda a domingo (o boss fecha a semana no domingo às 21:30);
- *  - uma semana pertence ao mês em que ela TERMINA (o domingo). Ex.: semana de 30/11 a 06/12 é de dezembro;
+ *  - uma semana inteira pertence a um mês só: o mês onde cai a maior parte dos dias, ou seja, o mês da quinta-feira.
+ *    Ex.: 30/11 a 06/12 é de dezembro; 28/12 a 03/01 também é de dezembro (o banco só zera na semana que começa em 04/01);
  *  - quem não aparece numa semana com exportação saiu da guilda: o banco dele zera (se voltar, começa do zero);
  *  - pontos e doações só crescem dentro da semana, então o total final de cada membro é o MAIOR valor visto
  *    nas exportações daquela semana. Isso evita perder pontos se alguém exportar logo depois do reset.
@@ -47,9 +48,9 @@ function isoDate(day: DayNumber): string {
   return new Date(day * DAY_MS).toISOString().slice(0, 10);
 }
 
-/** "2026-12": mês em que a semana (que começa em `monday`) termina. */
+/** "2026-12": mês da semana que começa em `monday` = o mês da quinta-feira dela (onde cai a maior parte dos dias). */
 function monthOfWeek(monday: DayNumber): string {
-  return isoDate(monday + 6).slice(0, 7);
+  return isoDate(monday + 3).slice(0, 7);
 }
 
 function monthLabel(month: string): string {
@@ -180,14 +181,13 @@ export function computeBank(current: BankSource, history: BankSource[]): BankInf
   };
 }
 
-/** Segunda-feira da primeira semana que termina no mês "AAAA-MM". */
+/** Segunda-feira da primeira semana do mês "AAAA-MM" (a que tem a primeira quinta-feira do mês). */
 function firstWeekOfMonth(month: string): DayNumber {
   const [y, m] = month.split("-").map(Number);
   const first = Math.floor(Date.UTC(y, m - 1, 1) / DAY_MS);
-  // O primeiro domingo do mês fecha a primeira semana do mês; a segunda-feira dela é 6 dias antes.
-  const weekday = new Date(first * DAY_MS).getUTCDay();
-  const firstSunday = first + ((7 - weekday) % 7);
-  return firstSunday - 6;
+  const weekday = new Date(first * DAY_MS).getUTCDay(); // 0 = domingo ... 4 = quinta
+  const firstThursday = first + ((4 - weekday + 7) % 7);
+  return firstThursday - 3;
 }
 
 export type WeekGroup = {
@@ -195,7 +195,7 @@ export type WeekGroup = {
   start: string;
   /** Domingo, "AAAA-MM-DD". */
   end: string;
-  /** Mês em que a semana termina, "AAAA-MM". */
+  /** Mês da semana (o da quinta-feira), "AAAA-MM". */
   month: string;
   /** Última exportação que caiu nesta semana. */
   last: string;
