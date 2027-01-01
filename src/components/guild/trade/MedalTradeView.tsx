@@ -2,10 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowLeftRight, Check, ChevronDown, HandCoins, Heart, Minus, Plus, Search, Store, Trash2, X } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronDown, HandCoins, Heart, Minus, Plus, SearchX, Store, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { FilterBar } from "@/components/ui/FilterBar";
+import { FilterChip } from "@/components/ui/FilterChip";
+import { LoadingList } from "@/components/ui/LoadingList";
+import { Notice } from "@/components/ui/Notice";
+import { RefreshStatus } from "@/components/ui/RefreshStatus";
+import { ResultsBar } from "@/components/ui/ResultsBar";
+import { SearchField } from "@/components/ui/SearchField";
+import { SelectField } from "@/components/ui/SelectField";
 import { MedalBadge } from "@/components/medals/MedalBadge";
 import { MAX_MEDAL_QTY, computeMatches, type Match, type MatchLine, type MedalOffer, type MedalWant } from "@/lib/guild/medalTrades";
 import { normalize } from "@/lib/pokemonFilters";
@@ -32,6 +40,8 @@ export function MedalTradeView({ medals, initialTab }: { medals: TradeMedal[]; i
   const [state, setState] = useState<State | null>(null);
   const [loadError, setLoadError] = useState("");
   const [notice, setNotice] = useState("");
+  const [done, setDone] = useState("");
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [tab, setTab] = useState<TradeTab>(initialTab);
   /** Quem tinha troca nova quando a tela foi aberta (o selo "novo" dura enquanto a pessoa lê, mesmo com o sino já zerado). */
   const [fresh, setFresh] = useState<Set<number>>(new Set());
@@ -57,6 +67,7 @@ export function MedalTradeView({ medals, initialTab }: { medals: TradeMedal[]; i
       if (!response.ok) throw new Error(String(data.error || "Não foi possível carregar a troca de medalhas."));
       setState({ me: data.me as State["me"], members: data.members as State["members"], offers: data.offers as MedalOffer[], wants: data.wants as MedalWant[], unread: data.unread as number[] });
       setLoadError("");
+      setUpdatedAt(Date.now());
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : "Erro ao carregar a troca de medalhas.");
     } finally {
@@ -173,11 +184,13 @@ export function MedalTradeView({ medals, initialTab }: { medals: TradeMedal[]; i
     const text = direction === "give" ? `Marcar que você entregou ${qty}x ${medal?.name} para ${other}?` : `Marcar que você recebeu ${qty}x ${medal?.name} de ${other}?`;
     if (!window.confirm(`${text}\n\nA medalha diminui ${qty} em quem entregou e sai do “quero” de quem recebeu.`)) return;
     setNotice("");
+    setDone("");
     try {
       const response = await fetch("/api/guild/medal-trades", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "done", otherId: match.otherId, medalId: line.medalId, direction, qty }) });
       const data = await readJson(response);
       if (response.status === 401) return router.refresh();
       if (!response.ok) throw new Error(String(data.error || "Não foi possível marcar a troca."));
+      setDone(`Troca de ${qty}x ${medal?.name ?? "medalha"} com ${other} registrada.`);
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "Não foi possível marcar a troca.");
     }
@@ -186,12 +199,12 @@ export function MedalTradeView({ medals, initialTab }: { medals: TradeMedal[]; i
 
   if (loadError && !state) {
     return (
-      <p role="alert" className="flex items-start gap-1.5 text-sm text-red-300">
-        <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden /> {loadError}
-      </p>
+      <Notice tone="error" role="alert">
+        {loadError}
+      </Notice>
     );
   }
-  if (!state) return <p className="text-sm text-muted">Carregando...</p>;
+  if (!state) return <LoadingList label="Carregando a troca de medalhas..." />;
 
   const newMatches = matches.filter((m) => state.unread.includes(m.otherId)).length;
   const tabs: { key: TradeTab; label: string; icon: typeof HandCoins; badge?: string }[] = [
@@ -219,10 +232,18 @@ export function MedalTradeView({ medals, initialTab }: { medals: TradeMedal[]; i
         ))}
       </div>
 
+      <div className="flex justify-end">
+        <RefreshStatus updatedAt={updatedAt} onRefresh={() => void load()} stale={loadError !== ""} />
+      </div>
       {notice && (
-        <p role="alert" className="flex items-start gap-1.5 text-sm text-red-300">
-          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden /> {notice}
-        </p>
+        <Notice tone="error" role="alert">
+          {notice}
+        </Notice>
+      )}
+      {done && (
+        <Notice tone="success" role="status">
+          {done}
+        </Notice>
       )}
 
       {tab === "tenho" && <HaveTab medals={medals} medalById={medalById} mine={myOffers} wanted={new Set(myWants)} onQty={setQty} />}
@@ -330,7 +351,25 @@ function WantTab({ medals, medalById, wants, haveIds, onToggle, onClear, saving 
 
 // ── Trocas possíveis ──────────────────────────────────────────────────────────
 
+const matchSize = (m: Match) => m.give.length + m.get.length;
+
 function Trades({ matches, names, medalById, fresh, hasLists, onDone }: { matches: Match[]; names: Map<number, string>; medalById: Map<number, TradeMedal>; fresh: Set<number>; hasLists: boolean; onDone: (match: Match, line: MatchLine, direction: "give" | "get", qty: number) => void }) {
+  const [query, setQuery] = useState("");
+  const [kind, setKind] = useState<"all" | "full" | "partial">("all");
+  const [sort, setSort] = useState<"best" | "size" | "name">("best");
+
+  // A busca vale para o nome da pessoa e para as medalhas envolvidas na troca.
+  const q = normalize(query);
+  const filtered = matches.filter(
+    (m) =>
+      (kind === "all" || (kind === "full") === m.full) &&
+      (!q || normalize(names.get(m.otherId) ?? "").includes(q) || [...m.give, ...m.get].some((l) => normalize(medalById.get(l.medalId)?.name ?? "").includes(q))),
+  );
+  // "Completas primeiro" é a ordem que já vem do cálculo das trocas.
+  const shown =
+    sort === "best" ? filtered : [...filtered].sort((a, b) => (sort === "size" ? matchSize(b) - matchSize(a) : 0) || (names.get(a.otherId) ?? "").localeCompare(names.get(b.otherId) ?? "", "pt-BR"));
+  const fullCount = matches.filter((m) => m.full).length;
+
   if (matches.length === 0) {
     return (
       <EmptyState
@@ -341,13 +380,30 @@ function Trades({ matches, names, medalById, fresh, hasLists, onDone }: { matche
     );
   }
   return (
+    <div className="space-y-4">
+      <FilterBar className="sm:grid-cols-[minmax(0,1fr)_15rem]">
+        <SearchField label="Buscar por membro ou medalha" placeholder="Nick ou nome da medalha" value={query} onChange={setQuery} />
+        <SelectField label="Ordenar por" value={sort} onChange={(v) => setSort(v as typeof sort)}>
+          <option value="best">Completas primeiro</option>
+          <option value="size">Mais medalhas envolvidas</option>
+          <option value="name">Nome do membro</option>
+        </SelectField>
+        <div className="flex flex-wrap gap-2 sm:col-span-2" role="group" aria-label="Tipo de troca">
+          <FilterChip pressed={kind === "all"} onClick={() => setKind("all")} count={matches.length}>Todas</FilterChip>
+          <FilterChip pressed={kind === "full"} onClick={() => setKind("full")} count={fullCount}>Completas</FilterChip>
+          <FilterChip pressed={kind === "partial"} onClick={() => setKind("partial")} count={matches.length - fullCount}>Parciais</FilterChip>
+        </div>
+      </FilterBar>
+      <ResultsBar shown={shown.length} total={matches.length} noun="trocas possíveis" />
+      {shown.length === 0 && <EmptyState icon={SearchX} title="Nenhuma troca com esses filtros" description="Mude a busca ou o tipo de troca." />}
     <ul className="space-y-4">
-      {matches.map((m) => (
+      {shown.map((m) => (
         <li key={m.otherId}>
-          <Card className={`space-y-4 ${m.full ? "border-gold/50" : ""}`}>
+          <Card className={`space-y-4 ${m.full ? "border-gold/50 bg-gradient-to-br from-gold/5 to-panel" : ""}`}>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-semibold tracking-tight">{names.get(m.otherId) ?? "Membro"}</h2>
-              <Badge tone={m.full ? "gold" : "muted"}>{m.full ? "Troca completa" : "Troca parcial"}</Badge>
+              <Badge tone={m.full ? "gold" : "muted"}>{m.full && <ArrowLeftRight className="size-3" aria-hidden />}{m.full ? "Troca completa" : "Troca parcial"}</Badge>
+              <span className="ml-auto text-xs text-muted">você entrega {m.give.length} · recebe {m.get.length}</span>
               {fresh.has(m.otherId) && <Badge tone="teal">novo</Badge>}
             </div>
             <p className="text-sm text-muted">
@@ -361,6 +417,7 @@ function Trades({ matches, names, medalById, fresh, hasLists, onDone }: { matche
         </li>
       ))}
     </ul>
+    </div>
   );
 }
 
@@ -384,9 +441,9 @@ function LineColumn({ title, lines, direction, medalById, onDone }: { title: str
 function MatchLineRow({ line, medal, onDone }: { line: MatchLine; medal: TradeMedal | undefined; onDone: (line: MatchLine, qty: number) => void }) {
   const [qty, setQty] = useState(1);
   return (
-    <li className="flex items-center gap-3 rounded-lg border border-line bg-raised px-3 py-2">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line bg-raised px-3 py-2">
       <MedalBadge spriteId={medal?.spriteId ?? line.medalId} className="size-10" />
-      <span className="min-w-0 flex-1">
+      <span className="min-w-24 flex-1">
         <span className="block truncate text-sm font-medium">{medal?.name ?? `Medalha #${line.medalId}`}</span>
         <span className="text-xs text-muted">{line.qty > 1 ? `${line.qty} disponíveis` : "1 disponível"}</span>
       </span>
@@ -397,7 +454,7 @@ function MatchLineRow({ line, medal, onDone }: { line: MatchLine; medal: TradeMe
           ))}
         </select>
       )}
-      <button type="button" onClick={() => onDone(line, qty)} className="inline-flex items-center gap-1.5 rounded-lg bg-teal/15 px-2.5 py-1.5 text-xs font-semibold text-teal hover:bg-teal/25">
+      <button type="button" onClick={() => onDone(line, qty)} className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-teal/15 px-2.5 py-1.5 text-xs font-semibold text-teal hover:bg-teal/25">
         <Check className="size-3.5" aria-hidden /> Troca feita
       </button>
     </li>
@@ -459,18 +516,15 @@ function Market({ medals, medalById, offers, wants, members, names, meId }: { me
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="relative block min-w-56 max-w-sm flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filtrar por medalha" className="w-full rounded-lg border border-line bg-panel py-2 pl-9 pr-3 text-sm outline-none focus:border-gold/60" />
-        </label>
-        <select value={player ?? ""} onChange={(e) => setPlayer(e.target.value ? Number(e.target.value) : null)} aria-label="Filtrar por jogador" className="rounded-lg border border-line bg-panel px-3 py-2 text-sm outline-none focus:border-gold/60">
+      <div className="flex flex-wrap items-end gap-3">
+        <SearchField className="min-w-56 max-w-sm flex-1" label="Filtrar por medalha" placeholder="Nome ou número" value={query} onChange={setQuery} />
+        <SelectField className="min-w-52" label="Filtrar por jogador" value={player === null ? "" : String(player)} onChange={(v) => setPlayer(v ? Number(v) : null)}>
           <option value="">Todos os jogadores</option>
           {holders.map((h) => (
             <option key={h.id} value={h.id}>{h.id === meId ? `Você (${h.count})` : `${h.name} (${h.count})`}</option>
           ))}
-        </select>
-        <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-muted">
+        </SelectField>
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted">
           <input type="checkbox" checked={onlyWanted} onChange={(e) => setOnlyWanted(e.target.checked)} className="size-4 accent-[#f2b84b]" />
           Só as que eu quero
         </label>

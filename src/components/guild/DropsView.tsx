@@ -12,7 +12,7 @@ export function DropsView({ me }: { me: string }) {
 
   return (
     <>
-      <PageHeader title="Drops do boss" description="Cole o log do drop, veja quem precisa de cada stone e publique para entrar no plano de trocas da rodada. O plano se atualiza sozinho a cada pessoa que publica." />
+      <PageHeader href="/guilda" title="Drops do boss" description="Cole o log do drop, veja quem precisa de cada stone e publique para entrar no plano de trocas da rodada. O plano se atualiza sozinho a cada pessoa que publica." />
       <StoneLog {...round} me={me} onChanged={round.refresh} onSessionLost={() => router.refresh()} />
     </>
   );

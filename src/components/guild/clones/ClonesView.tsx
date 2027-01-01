@@ -1,15 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Clock, Crown, Users } from "lucide-react";
+import { Clock, Crown, SearchX, Users } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { FilterBar } from "@/components/ui/FilterBar";
+import { FilterChip } from "@/components/ui/FilterChip";
+import { LoadingList } from "@/components/ui/LoadingList";
+import { Notice } from "@/components/ui/Notice";
+import { RefreshStatus } from "@/components/ui/RefreshStatus";
+import { ResultsBar } from "@/components/ui/ResultsBar";
+import { SearchField } from "@/components/ui/SearchField";
+import { SelectField } from "@/components/ui/SelectField";
+import { emptyCloneFilters, filterTeams, sortTeams, vacancies, type CloneFilters, type CloneSort } from "@/lib/guild/cloneView";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CLONE_DIFFICULTIES, CLONE_NOTE_MAX, CLONE_RESET_TEXT, CLONE_TEAM_SIZE, cloneDifficulty, type CloneDifficultyKey, type CloneTeam } from "@/config/guildClones";
 
 type State = { me: string; myTeamId: number | null; teams: CloneTeam[]; discord: boolean };
-type Notice = { kind: "ok" | "error"; text: string };
+type Feedback = { kind: "ok" | "error"; text: string };
 
 const tone: Record<CloneDifficultyKey, "teal" | "gold" | "muted"> = { easy: "teal", medium: "gold", hard: "muted" };
 const accent: Record<CloneDifficultyKey, string> = {
@@ -17,23 +28,28 @@ const accent: Record<CloneDifficultyKey, string> = {
   medium: "border-gold/50 bg-gold/10 text-gold",
   hard: "border-red-400/50 bg-red-400/10 text-red-300",
 };
-const ghostButton = "rounded-lg border border-line px-3 py-2 text-sm text-muted hover:text-fg disabled:opacity-40";
 
 async function readJson(response: Response) {
   return (await response.json().catch(() => ({}))) as Record<string, unknown>;
 }
 
-function Roster({ team }: { team: CloneTeam }) {
+const band: Record<CloneDifficultyKey, string> = { easy: "bg-teal", medium: "bg-gold", hard: "bg-danger" };
+
+function Roster({ team, me }: { team: CloneTeam; me: string }) {
   return (
     <ul className="mt-3 grid grid-cols-2 gap-1.5 text-sm">
       {Array.from({ length: CLONE_TEAM_SIZE }, (_, i) => {
         const name = team.members[i];
+        const leader = name !== undefined && name === team.leader;
         return (
-          <li key={i} className={`flex items-center gap-1.5 truncate rounded-md border px-2 py-1.5 ${name ? "border-line bg-raised" : "border-dashed border-line text-muted/70"}`}>
+          <li key={i} className={`flex min-h-11 items-center gap-1.5 rounded-lg border px-2 py-1.5 ${name ? (leader ? "border-gold/50 bg-gold/10" : "border-line bg-sunken") : "border-dashed border-line-strong text-muted"}`}>
             {name ? (
               <>
-                {name === team.leader && <Crown className="size-3.5 shrink-0 text-gold" aria-label="Líder" />}
-                <span className="truncate">{name}</span>
+                {leader && <Crown className="size-3.5 shrink-0 text-gold" aria-hidden />}
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{name}</span>
+                  {(leader || name === me) && <span className="block text-[11px] text-muted">{[leader && "líder", name === me && "você"].filter(Boolean).join(" · ")}</span>}
+                </span>
               </>
             ) : (
               "vaga aberta"
@@ -45,6 +61,33 @@ function Roster({ team }: { team: CloneTeam }) {
   );
 }
 
+/** Um time: dificuldade, vagas, líder, integrantes e as ações. */
+function TeamPanel({ team, me, children }: { team: CloneTeam; me: string; children?: ReactNode }) {
+  const d = cloneDifficulty(team.difficulty);
+  const free = vacancies(team);
+  return (
+    <article className="relative overflow-hidden rounded-2xl border border-line bg-panel p-4 pl-5 shadow-card">
+      <span aria-hidden className={`absolute inset-y-0 left-0 w-1.5 ${band[team.difficulty]}`} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-semibold">
+          {d.label} <span className="text-sm font-normal text-muted">lvl {d.level}</span>
+        </h3>
+        <Badge tone={team.full ? "teal" : "gold"}>{team.full ? "Time completo" : `${free} ${free === 1 ? "vaga" : "vagas"}`}</Badge>
+      </div>
+      <p className="mt-0.5 text-sm text-muted">
+        Líder: <b className="text-fg">{team.leader}</b> · {team.members.length}/{CLONE_TEAM_SIZE}
+      </p>
+      {team.note && (
+        <p className="mt-2 flex items-start gap-1.5 text-sm text-muted">
+          <Clock className="mt-0.5 size-4 shrink-0" aria-hidden /> <span className="min-w-0 break-words">{team.note}</span>
+        </p>
+      )}
+      <Roster team={team} me={me} />
+      {children}
+    </article>
+  );
+}
+
 /** Times para a missão de clones: o líder cria, a galera entra até fechar 4, e o Discord é avisado a cada passo. */
 export function ClonesView() {
   const router = useRouter();
@@ -53,7 +96,11 @@ export function ClonesView() {
   const [difficulty, setDifficulty] = useState<CloneDifficultyKey>("medium");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<Feedback | null>(null);
+  const [filters, setFilters] = useState<CloneFilters>(emptyCloneFilters);
+  const [sort, setSort] = useState<CloneSort>("closing");
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -63,6 +110,7 @@ export function ClonesView() {
       if (!response.ok) throw new Error(String(data.error || "Não foi possível carregar os times."));
       setState({ me: String(data.me), myTeamId: (data.myTeamId as number | null) ?? null, teams: data.teams as CloneTeam[], discord: data.discord === true });
       setLoadError("");
+      setUpdatedAt(Date.now());
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : "Erro ao carregar os times.");
     }
@@ -93,12 +141,20 @@ export function ClonesView() {
   }
 
   const mine = state?.teams.find((t) => t.id === state.myTeamId) ?? null;
-  const open = state?.teams.filter((t) => !t.full && t.id !== state.myTeamId) ?? [];
-  const closed = state?.teams.filter((t) => t.full && t.id !== state.myTeamId) ?? [];
+  // Os filtros valem para a lista; o seu time fica sempre em cima.
+  const others = state?.teams.filter((t) => t.id !== state.myTeamId) ?? [];
+  const listed = sortTeams(filterTeams(others, filters), sort);
+  const patch = (p: Partial<CloneFilters>) => setFilters((f) => ({ ...f, ...p }));
+  const clear = () => setFilters(emptyCloneFilters);
+  const refresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
 
   return (
     <>
-      <PageHeader title="Times de clones" description="Monte time de 4 para a missão de clones. Quem cria o time aparece no Discord da guilda; o pessoal entra aqui até fechar, e o horário vocês combinam entre si." />
+      <PageHeader href="/guilda" title="Times de clones" description="Monte time de 4 para a missão de clones. Quem cria o time aparece no Discord da guilda; o pessoal entra aqui até fechar, e o horário vocês combinam entre si." />
 
       <Card className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
         {CLONE_DIFFICULTIES.map((d) => (
@@ -110,38 +166,51 @@ export function ClonesView() {
       </Card>
 
       {notice && (
-        <p role={notice.kind === "error" ? "alert" : "status"} className={`mb-4 flex items-start gap-1.5 text-sm ${notice.kind === "error" ? "text-red-300" : "text-teal"}`}>
-          {notice.kind === "error" ? <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden /> : <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />} {notice.text}
-        </p>
+        <Notice tone={notice.kind === "error" ? "error" : "success"} role={notice.kind === "error" ? "alert" : "status"} className="mb-4">
+          {notice.text}
+        </Notice>
       )}
-      {loadError && !state && <p role="alert" className="text-sm text-red-300">{loadError}</p>}
-      {!state && !loadError && <p className="text-sm text-muted">Carregando...</p>}
+      {loadError && !state && (
+        <Notice tone="error" role="alert">
+          {loadError}
+        </Notice>
+      )}
+      {!state && !loadError && <LoadingList label="Carregando os times..." />}
 
       {state && (
         <div className="space-y-8">
-          {mine ? (
-            <section aria-labelledby="meu-time">
-              <h2 id="meu-time" className="mb-3 text-xl font-semibold tracking-tight">Seu time</h2>
-              <Card className={mine.full ? "border-teal/50" : "border-gold/40"}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={tone[mine.difficulty]}>{cloneDifficulty(mine.difficulty).label} · lvl {cloneDifficulty(mine.difficulty).level}</Badge>
-                  <span className="text-sm font-medium">{mine.members.length}/{CLONE_TEAM_SIZE}</span>
-                  {mine.full ? <Badge tone="teal">Time fechado</Badge> : <span className="text-sm text-muted">esperando entrar mais gente...</span>}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <dl className="flex flex-wrap gap-2 text-sm">
+              {[
+                ["Times com vaga", state.teams.filter((t) => !t.full).length],
+                ["Vagas abertas", state.teams.reduce((n, t) => n + vacancies(t), 0)],
+                ["Times completos", state.teams.filter((t) => t.full).length],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-xl border border-line bg-panel px-3.5 py-2">
+                  <dt className="text-xs text-muted">{label}</dt>
+                  <dd className="text-xl font-bold tabular-nums">{value}</dd>
                 </div>
-                {mine.note && <p className="mt-2 flex items-center gap-1.5 text-sm text-muted"><Clock className="size-4" aria-hidden /> {mine.note}</p>}
-                <Roster team={mine} />
-                {mine.full && <p className="mt-3 text-sm text-teal">Time completo! Combinem o horário no Discord.</p>}
+              ))}
+            </dl>
+            <RefreshStatus updatedAt={updatedAt} onRefresh={() => void refresh()} refreshing={refreshing} stale={loadError !== ""} />
+          </div>
+
+          {mine ? (
+            <section aria-labelledby="meu-time" className="max-w-xl">
+              <h2 id="meu-time" className="mb-3 text-xl font-semibold tracking-tight">Seu time</h2>
+              <TeamPanel team={mine} me={state.me}>
+                {mine.full ? <p className="mt-3 text-sm text-teal">Time completo! Combinem o horário no Discord.</p> : <p className="mt-3 text-sm text-muted">Esperando entrar mais gente...</p>}
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <button type="button" disabled={busy} onClick={() => void act({ action: "leave", teamId: mine.id }, "Você saiu do time.")} className={ghostButton}>
+                  <Button disabled={busy} onClick={() => void act({ action: "leave", teamId: mine.id }, "Você saiu do time.")}>
                     Sair do time
-                  </button>
+                  </Button>
                   {mine.leader === state.me && (
-                    <button type="button" disabled={busy} onClick={() => { if (window.confirm("Cancelar o time? Todo mundo sai dele.")) void act({ action: "cancel", teamId: mine.id }, "Time cancelado."); }} className={`${ghostButton} hover:!text-red-300`}>
+                    <Button variant="danger" disabled={busy} onClick={() => { if (window.confirm("Cancelar o time? Todo mundo sai dele.")) void act({ action: "cancel", teamId: mine.id }, "Time cancelado."); }}>
                       Cancelar time
-                    </button>
+                    </Button>
                   )}
                 </div>
-              </Card>
+              </TeamPanel>
             </section>
           ) : (
             <section aria-labelledby="novo-time">
@@ -167,48 +236,56 @@ export function ClonesView() {
             </section>
           )}
 
-          <section aria-labelledby="times-abertos">
-            <h2 id="times-abertos" className="mb-3 flex items-center gap-2 text-xl font-semibold tracking-tight">
-              <Users className="size-5 text-muted" aria-hidden /> Times procurando gente
+          <section aria-labelledby="times-do-mes" className="space-y-4">
+            <h2 id="times-do-mes" className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+              <Users className="size-5 text-muted" aria-hidden /> {mine ? "Outros times do mês" : "Times do mês"}
             </h2>
-            {open.length === 0 ? (
-              <p className="text-sm text-muted">Nenhum time aberto agora.{!mine && " Crie o primeiro acima!"}</p>
+            <FilterBar className="sm:grid-cols-[minmax(0,1fr)_16rem]">
+              <SearchField label="Buscar por líder ou integrante" placeholder="Nick" value={filters.query} onChange={(query) => patch({ query })} />
+              <SelectField label="Ordenar por" value={sort} onChange={(v) => setSort(v as CloneSort)}>
+                <option value="closing">Mais perto de fechar</option>
+                <option value="vacancies">Mais vagas</option>
+                <option value="difficulty">Dificuldade</option>
+                <option value="recent">Mais recentes</option>
+              </SelectField>
+              <div className="flex flex-wrap gap-2 sm:col-span-2" role="group" aria-label="Filtrar times">
+                {([["all", "Todos"], ["open", "Com vaga"], ["full", "Completos"]] as const).map(([id, label]) => (
+                  <FilterChip key={id} pressed={filters.availability === id} onClick={() => patch({ availability: id })}>
+                    {label}
+                  </FilterChip>
+                ))}
+                <span aria-hidden className="mx-1 hidden w-px bg-line sm:block" />
+                {CLONE_DIFFICULTIES.map((d) => (
+                  <FilterChip key={d.key} pressed={filters.difficulty === d.key} onClick={() => patch({ difficulty: filters.difficulty === d.key ? "all" : d.key })}>
+                    {d.label}
+                  </FilterChip>
+                ))}
+              </div>
+            </FilterBar>
+            <ResultsBar shown={listed.length} total={others.length} noun="times" />
+            {listed.length === 0 ? (
+              others.length === 0 ? (
+                <EmptyState icon={Users} title={mine ? "Não há outros times neste mês" : "Nenhum time neste mês"} description={mine ? "Os times que os membros criarem aparecem aqui." : "Crie o primeiro no quadro acima."} />
+              ) : (
+                <EmptyState icon={SearchX} title="Nenhum time com esses filtros" description="Mude a busca ou os filtros." action={<Button onClick={clear}>Limpar filtros</Button>} />
+              )
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {open.map((team) => (
-                  <Card key={team.id}>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone={tone[team.difficulty]}>{cloneDifficulty(team.difficulty).label} · lvl {cloneDifficulty(team.difficulty).level}</Badge>
-                      <span className="text-sm font-medium">{team.members.length}/{CLONE_TEAM_SIZE}</span>
-                    </div>
-                    {team.note && <p className="mt-2 flex items-center gap-1.5 text-sm text-muted"><Clock className="size-4" aria-hidden /> {team.note}</p>}
-                    <Roster team={team} />
-                    <button type="button" disabled={busy || !!mine} onClick={() => void act({ action: "join", teamId: team.id }, "Você entrou no time!")} className="mt-4 rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-ink hover:opacity-90 disabled:opacity-40">
-                      Entrar no time
-                    </button>
-                    {mine && <p className="mt-2 text-xs text-muted">Você já está em um time neste mês.</p>}
-                  </Card>
+              <div className="grid items-start gap-3 sm:grid-cols-2">
+                {listed.map((team) => (
+                  <TeamPanel key={team.id} team={team} me={state.me}>
+                    {!team.full && (
+                      <>
+                        <Button variant="primary" className="mt-4 w-full sm:w-auto" disabled={busy || !!mine} onClick={() => void act({ action: "join", teamId: team.id }, "Você entrou no time!")}>
+                          Entrar no time
+                        </Button>
+                        {mine && <p className="mt-2 text-xs text-muted">Você já está em um time neste mês.</p>}
+                      </>
+                    )}
+                  </TeamPanel>
                 ))}
               </div>
             )}
           </section>
-
-          {closed.length > 0 && (
-            <section aria-labelledby="times-fechados">
-              <h2 id="times-fechados" className="mb-3 text-xl font-semibold tracking-tight">Times fechados neste mês</h2>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {closed.map((team) => (
-                  <Card key={team.id} className="opacity-80">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone={tone[team.difficulty]}>{cloneDifficulty(team.difficulty).label} · lvl {cloneDifficulty(team.difficulty).level}</Badge>
-                      <Badge tone="teal">Fechado</Badge>
-                    </div>
-                    <Roster team={team} />
-                  </Card>
-                ))}
-              </div>
-            </section>
-          )}
         </div>
       )}
     </>

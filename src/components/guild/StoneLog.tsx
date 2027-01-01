@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, ClipboardPaste, MessageSquare, RefreshCw, Send } from "lucide-react";
+import { ClipboardPaste, MessageSquare, RefreshCw, Send } from "lucide-react";
+import { FilterChip } from "@/components/ui/FilterChip";
+import { Notice as Feedback } from "@/components/ui/Notice";
+import { SearchField } from "@/components/ui/SearchField";
 import { TypeIcon } from "@/components/pokedex/TypeIcon";
 import { BOSS_SCHEDULE_TEXT, isBoostType, ROUND_END_TEXT, type DropStone } from "@/config/guildBoost";
 import { groupByType, parseStones, stonesToDrops, summaryText, type PersonWants } from "@/lib/guild/boostStones";
@@ -53,6 +56,8 @@ export function StoneLog({ people, posts, transfers, loading, error, me, discord
   const baseline = useRef<TradePlan | null>(null); // plano de quando o aviso "mudou" começou: o aviso soma tudo desde ali
   const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const selfActionAt = useRef(0);
+  const [find, setFind] = useState("");
+  const [onlyMine, setOnlyMine] = useState(false);
 
   const stones = useMemo(() => parseStones(text), [text]);
   const groups = useMemo(() => groupByType(stones, people ?? []), [stones, people]);
@@ -98,6 +103,18 @@ export function StoneLog({ people, posts, transfers, loading, error, me, discord
   }, [plan, people, me]);
   useEffect(() => () => clearTimeout(flashTimer.current), []);
   const alreadyPosted = me !== null && posts.some((p) => p.name === me);
+  /** Só muda o que aparece: o plano (e o que é copiado) continua inteiro. */
+  const visiblePlan = useMemo(() => {
+    const q = find.trim().toLowerCase();
+    if (!q && !onlyMine) return plan;
+    return {
+      ...plan,
+      people: plan.people.filter((p) => {
+        const names = [p.name, ...p.gets.map((t) => t.from), ...p.gives.map((t) => t.to)];
+        return (!onlyMine || p.name === me) && (!q || names.some((n) => n.toLowerCase().includes(q)));
+      }),
+    };
+  }, [plan, find, onlyMine, me]);
   const moved = plan.transfers.reduce((n, t) => n + t.qty, 0);
   const movedDone = plan.transfers.filter((t) => t.done).reduce((n, t) => n + t.qty, 0);
 
@@ -186,7 +203,7 @@ export function StoneLog({ people, posts, transfers, loading, error, me, discord
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="Cole aqui o log do drop..."
-              className="min-h-32 w-full resize-y rounded-lg border border-line bg-raised p-3 font-mono text-xs text-fg placeholder:text-muted/60"
+              className="min-h-32 w-full resize-y rounded-lg border border-line bg-sunken p-3 font-mono text-xs text-fg placeholder:text-muted/60"
             />
           </label>
           <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -227,17 +244,17 @@ export function StoneLog({ people, posts, transfers, loading, error, me, discord
           )}
 
           {notice && (
-            <p role={notice.kind === "error" ? "alert" : "status"} className={`mt-3 flex items-start gap-1.5 text-sm ${notice.kind === "error" ? "text-red-300" : "text-teal"}`}>
-              {notice.kind === "error" ? <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden /> : <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />} {notice.text}
-            </p>
+            <Feedback tone={notice.kind === "error" ? "error" : "success"} role={notice.kind === "error" ? "alert" : "status"} className="mt-3">
+              {notice.text}
+            </Feedback>
           )}
 
           {error && (
-            <p role="alert" className="mt-3 flex items-start gap-2 rounded-lg border border-red-400/40 bg-red-500/10 p-3 text-sm text-red-200">
-              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden /> {error}
-            </p>
+            <Feedback tone="error" role="alert" className="mt-3">
+              {error}
+            </Feedback>
           )}
-          {loading && !error && <p className="mt-3 text-sm text-muted">Carregando a lista da guilda...</p>}
+          {loading && !error && <p role="status" className="mt-3 text-sm text-muted motion-safe:animate-pulse">Carregando a lista da guilda...</p>}
 
           {text.trim() !== "" && groups.length === 0 && <p className="mt-4 text-sm text-muted">Não encontrei nenhuma stone nesse texto. Cole o log do drop exatamente como aparece no jogo.</p>}
           {text.trim() === "" && <p className="mt-4 text-sm text-muted">Cole o log acima para ver quem precisa de cada stone e publicar o seu drop.</p>}
@@ -245,7 +262,7 @@ export function StoneLog({ people, posts, transfers, loading, error, me, discord
           {groups.length > 0 && (
             <div className="mt-4 grid gap-2.5 @xl:grid-cols-2 @3xl:grid-cols-1">
               {groups.map((g) => (
-                <section key={g.typeKey} className="rounded-xl border border-line bg-black/20 p-3">
+                <section key={g.typeKey} className="rounded-2xl border border-line bg-panel p-3 shadow-card">
                   <h3 className="mb-2 flex items-center gap-2 text-base font-semibold">
                     {isBoostType(g.typeKey) && <TypeIcon type={g.typeKey} className="size-6" />}
                     {g.type}
@@ -321,9 +338,9 @@ export function StoneLog({ people, posts, transfers, loading, error, me, discord
           <ActivityFeed events={activity} />
 
           {planNotice && (
-            <p role={planNotice.kind === "error" ? "alert" : "status"} className={`mb-3 flex items-start gap-1.5 text-sm ${planNotice.kind === "error" ? "text-red-300" : "text-teal"}`}>
-              {planNotice.kind === "error" ? <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden /> : <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />} {planNotice.text}
-            </p>
+            <Feedback tone={planNotice.kind === "error" ? "error" : "success"} role={planNotice.kind === "error" ? "alert" : "status"} className="mb-3">
+              {planNotice.text}
+            </Feedback>
           )}
 
           {posts.length === 0 ? (
@@ -333,7 +350,21 @@ export function StoneLog({ people, posts, transfers, loading, error, me, discord
             </div>
           ) : (
             <>
-              <TradePlanView plan={plan} me={me} expiresByName={expiresByName} flash={flash} hints={hints} onMarkDone={(ids, done) => void markDone(ids, done)} onRetract={() => void send("DELETE")} busy={busy} />
+              {moved > 0 && (
+                <div className="mb-3 h-2 overflow-hidden rounded-full bg-ink" role="progressbar" aria-label="Stones já trocadas" aria-valuemin={0} aria-valuemax={moved} aria-valuenow={movedDone}>
+                  <div className="h-full rounded-full bg-teal transition-all" style={{ width: `${(movedDone / moved) * 100}%` }} />
+                </div>
+              )}
+              <div className="mb-3 flex flex-wrap items-end gap-2">
+                <SearchField className="min-w-44 flex-1" label="Procurar no plano" placeholder="Nick" value={find} onChange={setFind} />
+                {me && (
+                  <FilterChip pressed={onlyMine} onClick={() => setOnlyMine((v) => !v)}>
+                    Só o meu
+                  </FilterChip>
+                )}
+              </div>
+              {visiblePlan.people.length === 0 && <p className="mb-3 rounded-xl border border-dashed border-line-strong p-4 text-sm text-muted">Ninguém no plano com esse filtro.</p>}
+              <TradePlanView plan={visiblePlan} me={me} expiresByName={expiresByName} flash={flash} hints={hints} onMarkDone={(ids, done) => void markDone(ids, done)} onRetract={() => void send("DELETE")} busy={busy} />
               <WaitingList people={waiting} />
             </>
           )}

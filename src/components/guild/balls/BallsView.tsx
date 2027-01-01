@@ -2,7 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Download, Sparkles, Trash2, TrendingUp } from "lucide-react";
+import { Download, SearchX, Sparkles, Target, Trash2, TrendingUp } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { FilterBar } from "@/components/ui/FilterBar";
+import { LoadingList } from "@/components/ui/LoadingList";
+import { Notice as Feedback } from "@/components/ui/Notice";
+import { RefreshStatus } from "@/components/ui/RefreshStatus";
+import { SearchField } from "@/components/ui/SearchField";
+import { SelectField } from "@/components/ui/SelectField";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { Dialog } from "@/components/ui/Dialog";
@@ -62,7 +70,7 @@ function Delta({ value }: { value: number | null }) {
 function ProjectCard({ project: p, onOpen }: { project: BallProject; onOpen: (id: number) => void }) {
   const capture = p.capture;
   return (
-    <button type="button" onClick={() => onOpen(p.id)} className={`group rounded-xl border bg-panel p-3 text-left transition-colors hover:bg-raised ${capture ? "border-teal/40 hover:border-teal" : "border-line hover:border-gold/50"}`}>
+    <button type="button" onClick={() => onOpen(p.id)} className={`group rounded-2xl border bg-panel p-3 text-left shadow-card transition-colors hover:bg-raised ${capture ? "border-teal/40 hover:border-teal" : "border-line hover:border-gold/50"}`}>
       <BallCardCanvas data={p} capture={cardCapture(p)} />
       <div className="mt-3 flex flex-wrap items-center gap-2 px-1">
         <span className="font-semibold">{title(p)}</span>
@@ -89,6 +97,9 @@ export function BallsView() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<"recent" | "balls" | "name">("recent");
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -100,6 +111,7 @@ export function BallsView() {
       setProjects(data.projects as BallProject[]);
       setDiscord(data.discord === true);
       setLoadError("");
+      setUpdatedAt(Date.now());
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : "Erro ao carregar os projetos.");
     }
@@ -114,8 +126,13 @@ export function BallsView() {
   // Se o Pokémon já é um projeto aberto da guilda, salvar vira uma nova atualização dele.
   const existing = useMemo(() => (preview && projects ? projects.find((p) => !p.capture && ballSlug(p) === ballSlug(preview)) ?? null : null), [preview, projects]);
   const open = projects?.find((p) => p.id === openId) ?? null;
-  const running = projects?.filter((p) => !p.capture) ?? [];
-  const caught = projects?.filter((p) => p.capture).sort((a, b) => Date.parse(b.capture!.at) - Date.parse(a.capture!.at)) ?? [];
+  const inRunning = projects?.filter((p) => !p.capture) ?? [];
+  const inCaught = projects?.filter((p) => p.capture) ?? [];
+  const matches = (p: BallProject) => title(p).toLowerCase().includes(query.trim().toLowerCase());
+  const order = (date: (p: BallProject) => string) => (a: BallProject, b: BallProject) =>
+    sort === "balls" ? b.total - a.total : sort === "name" ? a.pokemon.localeCompare(b.pokemon, "pt-BR") : Date.parse(date(b)) - Date.parse(date(a));
+  const running = inRunning.filter(matches).sort(order((p) => p.updatedAt));
+  const caught = inCaught.filter(matches).sort(order((p) => p.capture!.at));
 
   function generate() {
     const data = parseBallText(text);
@@ -171,14 +188,14 @@ export function BallsView() {
 
   return (
     <>
-      <PageHeader title="Projetos de balls" description="Cole os dados das balls do Pokémon para gerar a imagem. O projeto fica salvo aqui para a guilda acompanhar, e a imagem também vai para o Discord. Quando capturar, é só encerrar o projeto mais abaixo." />
+      <PageHeader href="/guilda" title="Projetos de balls" description="Cole os dados das balls do Pokémon para gerar a imagem. O projeto fica salvo aqui para a guilda acompanhar, e a imagem também vai para o Discord. Quando capturar, é só encerrar o projeto mais abaixo." />
 
       <section aria-labelledby="novo" className="mb-10">
         <h2 id="novo" className="mb-3 text-xl font-semibold tracking-tight">Atualizar um projeto</h2>
         <Card>
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">Cole o texto copiado do jogo</span>
-            <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={"Shiny Houndoom #229\nUltra Ball: 492\nMoon Ball: 1.174\n..."} className="min-h-36 w-full resize-y rounded-lg border border-line bg-raised p-3 font-mono text-xs text-fg placeholder:text-muted/60" />
+            <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={"Shiny Houndoom #229\nUltra Ball: 492\nMoon Ball: 1.174\n..."} className="min-h-36 w-full resize-y rounded-lg border border-line bg-sunken p-3 font-mono text-xs text-fg placeholder:text-muted/60" />
           </label>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button type="button" onClick={generate} disabled={!text.trim()} className="inline-flex items-center gap-1.5 rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-ink hover:opacity-90 disabled:opacity-40">
@@ -187,9 +204,9 @@ export function BallsView() {
           </div>
 
           {notice && (
-            <p role={notice.kind === "error" ? "alert" : "status"} className={`mt-3 flex items-start gap-1.5 text-sm ${notice.kind === "error" ? "text-red-300" : "text-teal"}`}>
-              {notice.kind === "error" ? <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden /> : <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />} {notice.text}
-            </p>
+            <Feedback tone={notice.kind === "error" ? "error" : "success"} role={notice.kind === "error" ? "alert" : "status"} className="mt-3">
+              {notice.text}
+            </Feedback>
           )}
 
           {preview && (
@@ -217,11 +234,48 @@ export function BallsView() {
 
       {projects && <CaptureForm projects={projects} discord={discord} onDone={load} />}
 
+      {projects && projects.length > 0 && (
+        <div className="mb-6 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <dl className="flex flex-wrap gap-2">
+              {[
+                ["Em andamento", fmt(inRunning.length)],
+                ["Capturados", fmt(inCaught.length)],
+                ["Balls nos projetos abertos", fmt(inRunning.reduce((n, p) => n + p.total, 0))],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-xl border border-line bg-panel px-3.5 py-2">
+                  <dt className="text-xs text-muted">{label}</dt>
+                  <dd className="text-xl font-bold tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <RefreshStatus updatedAt={updatedAt} onRefresh={() => void load()} stale={loadError !== ""} />
+          </div>
+          <FilterBar className="sm:grid-cols-[minmax(0,1fr)_14rem]">
+            <SearchField label="Buscar projeto" placeholder="Nome do Pokémon" value={query} onChange={setQuery} />
+            <SelectField label="Ordenar por" value={sort} onChange={(v) => setSort(v as typeof sort)}>
+              <option value="recent">Mais recentes</option>
+              <option value="balls">Mais balls</option>
+              <option value="name">Nome</option>
+            </SelectField>
+          </FilterBar>
+        </div>
+      )}
+
       <section aria-labelledby="galeria">
         <h2 id="galeria" className="mb-3 text-xl font-semibold tracking-tight">Projetos em andamento</h2>
-        {loadError && !projects && <p role="alert" className="text-sm text-red-300">{loadError}</p>}
-        {!projects && !loadError && <p className="text-sm text-muted">Carregando...</p>}
-        {projects && running.length === 0 && <p className="text-sm text-muted">{projects.length === 0 ? "Nenhum projeto salvo ainda. Gere o primeiro acima!" : "Nenhum projeto em andamento agora."}</p>}
+        {loadError && !projects && (
+          <Feedback tone="error" role="alert">
+            {loadError}
+          </Feedback>
+        )}
+        {!projects && !loadError && <LoadingList label="Carregando os projetos..." />}
+        {projects && running.length === 0 &&
+          (inRunning.length === 0 ? (
+            <EmptyState icon={Target} title={projects.length === 0 ? "Nenhum projeto salvo ainda" : "Nenhum projeto em andamento"} description="Gere um projeto no quadro acima." />
+          ) : (
+            <EmptyState icon={SearchX} title="Nenhum projeto em andamento com esse nome" description="Tente outro nome." action={<Button onClick={() => setQuery("")}>Limpar busca</Button>} />
+          ))}
         {running.length > 0 && <div className="grid gap-4 sm:grid-cols-2">{running.map((p) => <ProjectCard key={p.id} project={p} onOpen={setOpenId} />)}</div>}
       </section>
 

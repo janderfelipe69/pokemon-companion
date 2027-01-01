@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { normalizeWants, sameWants, STONE_TIERS, type BoostWant } from "@/config/guildBoost";
+import { Button } from "@/components/ui/Button";
+import { LoadingList } from "@/components/ui/LoadingList";
+import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { BoostTypePicker } from "./BoostTypePicker";
 
@@ -66,34 +68,34 @@ export function BoostsView() {
 
   return (
     <>
-      <PageHeader title="Troca de boosts" description="Escolha os tipos de stone que você quer receber do boss e, de cada tipo, quais níveis (Novice a Advanced). Quando o drop é publicado, o site mostra quem precisa de cada stone." />
+      <PageHeader href="/guilda" title="Troca de boosts" description="Escolha os tipos de stone que você quer receber do boss e, de cada tipo, quais níveis (Novice a Advanced). Quando o drop é publicado, o site mostra quem precisa de cada stone." />
       {loading ? (
-        <p className="text-sm text-muted">Carregando...</p>
+        <LoadingList label="Carregando os seus boosts..." />
       ) : (
         <>
           <BoostTypePicker value={draft} onChange={(next) => { setDraft(next); setJustSaved(false); }} disabled={busy} />
 
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <button type="button" onClick={() => void save()} disabled={busy || !dirty} className="rounded-lg bg-gold px-5 py-2.5 text-sm font-semibold text-ink hover:opacity-90 disabled:opacity-40">
+          <div className="sticky bottom-2 z-10 mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-panel/95 p-3 shadow-pop backdrop-blur">
+            <Button variant="primary" onClick={() => void save()} disabled={busy || !dirty}>
               {busy ? "Salvando..." : "Salvar"}
-            </button>
-            <button type="button" onClick={() => setDraft([])} disabled={busy || draft.length === 0} className="rounded-lg border border-line px-3 py-2.5 text-sm text-muted hover:text-fg disabled:opacity-40">
+            </Button>
+            <Button onClick={() => setDraft([])} disabled={busy || draft.length === 0}>
               Desmarcar todos
-            </button>
-            <span className="text-sm text-muted">
+            </Button>
+            <span className={`text-sm ${dirty ? "font-semibold text-gold" : "text-muted"}`}>
               {draft.length} {draft.length === 1 ? "tipo escolhido" : "tipos escolhidos"}
               {dirty && " · não salvo"}
             </span>
           </div>
           {justSaved && !dirty && (
-            <p role="status" className="mt-3 flex items-center gap-1.5 text-sm text-teal">
-              <CheckCircle2 className="size-4" aria-hidden /> Salvo! Você aparece nos drops dos tipos e níveis escolhidos.
-            </p>
+            <Notice tone="success" role="status" className="mt-3">
+              Salvo! Você aparece nos drops dos tipos e níveis escolhidos.
+            </Notice>
           )}
           {error && (
-            <p role="alert" className="mt-3 flex items-start gap-1.5 text-sm text-red-300">
-              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden /> {error}
-            </p>
+            <Notice tone="error" role="alert" className="mt-3">
+              {error}
+            </Notice>
           )}
 
           <div className="mt-8 border-t border-line pt-4">
