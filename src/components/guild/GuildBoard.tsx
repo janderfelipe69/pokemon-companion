@@ -307,7 +307,7 @@ export function GuildBoard({ current, previous, currentFile, files, history, joi
             }
           />
           <p className="text-xs text-muted">Clique no nome de um membro para ver o histórico dele. Os membros veem este quadro (só leitura) em /guilda/quadro.</p>
-          <GuildBankPanel board={board} />
+          <GuildBankPanel board={board} onSelectMember={setSelected} />
           <MemberHistoryDialog name={selected} board={board} history={history} onClose={() => setSelected(null)} />
         </>
       ) : (

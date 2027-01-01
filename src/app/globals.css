@@ -77,6 +77,11 @@ button:not(:disabled), summary {
   /* Primeira coluna fixa ao rolar para o lado (precisa de fundo opaco). */
   .data-table tr > :first-child { position: sticky; left: 0; z-index: 1; }
   .data-table td:first-child { background: var(--color-panel); }
+  /* Cabeçalho e rodapé fixos quando a tabela tem altura limitada. */
+  .data-table-sticky thead th { position: sticky; top: 0; z-index: 2; }
+  .data-table-sticky thead tr > :first-child { z-index: 3; }
+  .data-table-sticky tfoot td { position: sticky; bottom: 0; z-index: 2; background: var(--color-raised); border-top: 1px solid var(--color-line-strong); }
+  .data-table-sticky tfoot tr > :first-child { z-index: 3; background: var(--color-raised); }
 }
 
 /* ── Gráficos: as barras crescem uma vez, sem exagero ── */
