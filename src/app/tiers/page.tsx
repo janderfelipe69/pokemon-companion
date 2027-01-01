@@ -12,7 +12,7 @@ export default async function TiersPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader href="/tiers"
         title="Tiers e valores"
         description="Veja quanto vale cada tier, em KK e em reais, e encontre o tier e o valor de cada Pokémon."
       />

@@ -8,7 +8,7 @@ export default function LinkedTasksPage() {
   const tasks = buildTaskViews();
   return (
     <>
-      <PageHeader title="Linked Tasks" description="As tarefas na ordem do jogo: quantos mobs matar, qual Pokémon e o tipo de hunt. Só dá para ir para a próxima depois de terminar a anterior." />
+      <PageHeader href="/linked-tasks" title="Linked Tasks" description="As tarefas na ordem do jogo: quantos mobs matar, qual Pokémon e o tipo de hunt. Só dá para ir para a próxima depois de terminar a anterior." />
       <LinkedTasksList tasks={tasks} />
     </>
   );

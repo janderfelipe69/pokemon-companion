@@ -1,6 +1,7 @@
 "use client";
 
 /** Peças básicas dos gráficos: rosca, tooltip, seletor e legenda. Sem biblioteca externa. */
+export { Toggle } from "@/components/ui/Toggle";
 import { useCallback, useEffect, useState, type FocusEvent, type PointerEvent, type ReactNode } from "react";
 
 export type Slice = { value: number; color: string; label: string };
@@ -94,25 +95,6 @@ export function TipRow({ label, value, color }: { label: string; value: ReactNod
       </span>
       <b className="tabular-nums text-fg">{value}</b>
     </span>
-  );
-}
-
-/** Seletor de poucas opções (período, métrica...). */
-export function Toggle<T extends string>({ label, options, value, onChange }: { label: string; options: readonly { id: T; label: string }[]; value: T; onChange: (id: T) => void }) {
-  return (
-    <div role="group" aria-label={label} className="inline-flex flex-wrap gap-1 rounded-lg border border-line bg-sunken p-1">
-      {options.map((o) => (
-        <button
-          key={o.id}
-          type="button"
-          aria-pressed={value === o.id}
-          onClick={() => onChange(o.id)}
-          className={`min-h-8 rounded-md px-3 text-xs font-semibold transition-colors ${value === o.id ? "bg-raised text-gold ring-1 ring-gold/40" : "text-muted hover:text-fg"}`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
   );
 }
 

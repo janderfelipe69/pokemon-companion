@@ -92,7 +92,7 @@ export function PokemonCombobox({ label, selected, fallbackName, index, onPick }
           id={listId}
           role="listbox"
           aria-label={`Resultados para ${label}`}
-          className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-xl border border-line bg-panel p-1 shadow-xl shadow-black/40"
+          className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-2xl border border-line bg-panel shadow-card p-1 shadow-xl shadow-black/40"
         >
           {results.length === 0 ? (
             <li role="presentation" className="px-3 py-2 text-sm text-muted">

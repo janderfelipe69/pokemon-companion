@@ -21,7 +21,7 @@ export default async function PokedexPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader href="/pokedex"
         title="Pokédex"
         description="Consulte cada Pokémon com a tipagem original e a tipagem ofensiva das skills."
       />

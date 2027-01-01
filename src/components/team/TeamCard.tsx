@@ -41,7 +41,7 @@ export function TeamCard({ team, index }: { team: TeamResult; index: number }) {
   const full = team.members.filter((m) => m.isFull).length;
   const fallback = team.members.filter((m) => m.isFallback).length;
   return (
-    <section className="rounded-xl border border-line bg-panel p-4 sm:p-5" aria-label={`Opção ${index + 1}`}>
+    <section className="rounded-2xl border border-line bg-panel shadow-card p-4 sm:p-5" aria-label={`Opção ${index + 1}`}>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <h3 className="font-semibold">Opção {index + 1}</h3>
         <Badge tone="teal">{full} de {team.members.length} com efetividade máxima</Badge>

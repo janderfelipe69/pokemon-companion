@@ -13,7 +13,7 @@ export default async function MedalsPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader href="/medalhas"
         title="Medalhas"
         description="Veja o que cada medalha dá, filtre por buff (da maior % para a menor) e monte sua seleção de 10 medalhas."
         badge={<Badge tone="teal">{medals.length} medalhas</Badge>}

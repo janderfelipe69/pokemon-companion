@@ -19,7 +19,7 @@ export default async function Page() {
 
   return (
     <>
-      <PageHeader title="Roleta de Pokémon" description="Sem saber qual Pokémon caçar? Coloque na roleta os que você consegue caçar, gire e deixe a sorte decidir. Todos têm a mesma chance." />
+      <PageHeader href="/roleta" title="Roleta de Pokémon" description="Sem saber qual Pokémon caçar? Coloque na roleta os que você consegue caçar, gire e deixe a sorte decidir. Todos têm a mesma chance." />
       <Roulette options={options} />
     </>
   );

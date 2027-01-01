@@ -4,7 +4,9 @@ import { useMemo, useState } from "react";
 import { Check, ChevronDown, Eraser, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ResultsBar } from "@/components/ui/ResultsBar";
 import { SearchField } from "@/components/ui/SearchField";
+import { SortControl, type Direction } from "@/components/ui/SortControl";
 import {
   formatAmount, KNOWN_STAT_KEYS, MAX_EQUIPPED, MEDAL_CATEGORIES, statCategory, statLabel,
   type Medal, type MedalCategory, type MedalStatKey,
@@ -22,6 +24,13 @@ const CATEGORY_STYLE: Record<MedalCategory, { chipOn: string; chipOff: string; t
   shiny: { chipOn: "border-violet-400 bg-violet-500/25 text-violet-100", chipOff: "border-violet-500/30 text-violet-200/80 hover:bg-violet-500/10", tile: "border-violet-500/40" },
   velocidade: { chipOn: "border-sky-400 bg-sky-500/25 text-sky-100", chipOff: "border-sky-500/30 text-sky-200/80 hover:bg-sky-500/10", tile: "border-sky-500/40" },
 };
+
+const SORTS = [
+  { id: "auto", label: "Automática" },
+  { id: "id", label: "Número" },
+  { id: "name", label: "Nome" },
+] as const;
+type MedalSort = (typeof SORTS)[number]["id"];
 
 const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
@@ -85,7 +94,15 @@ export function MedalsBrowser({ medals }: { medals: Medal[] }) {
   const [picked, setPicked] = useState<number[]>([]);
 
   const byId = useMemo(() => new Map(medals.map((m) => [m.id, m])), [medals]);
-  const results = useMemo(() => filterMedals(medals, filters), [medals, filters]);
+  const [sort, setSort] = useState<MedalSort>("auto");
+  const [direction, setDirection] = useState<Direction>("asc");
+  // "Automática" é a ordem de sempre: pelo número ou, com um buff escolhido, da maior % para a menor.
+  const results = useMemo(() => {
+    const list = filterMedals(medals, filters);
+    const ordered =
+      sort === "auto" ? list : [...list].sort((a, b) => (sort === "id" ? a.id - b.id : a.name.localeCompare(b.name, "pt-BR", { numeric: true }) || a.id - b.id));
+    return direction === "asc" ? ordered : [...ordered].reverse();
+  }, [medals, filters, sort, direction]);
   const counts = useMemo(() => countStats(medals), [medals]);
   const equipped = useMemo(() => picked.map((id) => byId.get(id)).filter((m): m is Medal => !!m), [picked, byId]);
   const { totals, missing } = useMemo(() => computeTotals(equipped), [equipped]);
@@ -216,13 +233,13 @@ export function MedalsBrowser({ medals }: { medals: Medal[] }) {
 
         {/* Lista de medalhas */}
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted" aria-live="polite">
-              {results.length} de {medals.length} medalhas
-              {full && <span className="ml-2 text-gold">· limite de {MAX_EQUIPPED} atingido</span>}
-            </p>
-            {hasMedalFilters(filters) && results.length > 0 && clearButton}
+          <div className="max-w-sm">
+            <SortControl options={SORTS} value={sort} direction={direction} onChange={(next) => { setSort(next); setDirection("asc"); }} onToggleDirection={() => setDirection((d) => (d === "asc" ? "desc" : "asc"))} />
           </div>
+          <ResultsBar shown={results.length} total={medals.length} noun="medalhas">
+            {full && <span className="text-sm text-gold">limite de {MAX_EQUIPPED} atingido</span>}
+          </ResultsBar>
+          {hasMedalFilters(filters) && results.length > 0 && clearButton}
 
           {results.length > 0 ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">

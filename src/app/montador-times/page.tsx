@@ -33,7 +33,7 @@ export default async function Page() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader href="/montador-times"
         title="Montador de times"
         description="Escolha o Pokémon que quer caçar e receba times de 6 que batem a efetividade, monte o seu time e veja o que ele caça, ou escolha um tipo e veja o que ele consegue farmar."
       />

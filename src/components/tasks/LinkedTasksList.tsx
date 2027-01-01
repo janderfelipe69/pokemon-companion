@@ -1,8 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ImageOff, Lock, Search, Target } from "lucide-react";
+import { Check, ImageOff, Lock, SearchX, Target } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { fieldClass } from "@/components/ui/field";
+import { FilterChip } from "@/components/ui/FilterChip";
+import { ResultsBar } from "@/components/ui/ResultsBar";
+import { SearchField } from "@/components/ui/SearchField";
 import { HUNT_TYPES, type HuntType } from "@/data/linkedTasks";
 import { normalize } from "@/lib/pokemonFilters";
 import type { TaskView } from "@/lib/linkedTasks";
@@ -10,7 +16,6 @@ import type { TaskView } from "@/lib/linkedTasks";
 const STORAGE_KEY = "linked-tasks-current";
 const HUNT_TONE: Record<HuntType, "muted" | "teal" | "gold"> = { Normal: "muted", Wild: "teal", Hoenn: "gold" };
 const fmt = (n: number) => n.toLocaleString("pt-BR");
-const chip = (on: boolean) => `rounded-full border px-3 py-1 text-xs font-medium transition-colors ${on ? "border-gold bg-gold/10 text-gold" : "border-line bg-raised text-muted hover:border-gold/50 hover:text-fg"}`;
 const smallButton = "rounded-lg border border-line px-2.5 py-1 text-xs text-muted transition-colors hover:border-gold/50 hover:text-fg";
 
 /** Imagem pequena do Pokémon: se a principal falhar, tenta a reserva; se também falhar, mostra um ícone. */
@@ -18,7 +23,7 @@ function Thumb({ src, fallback, alt }: { src: string | null; fallback: string | 
   const [current, setCurrent] = useState<string | null>(src);
   const [failed, setFailed] = useState(!src);
   return (
-    <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-raised sm:size-16">
+    <div className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg bg-raised sm:size-16">
       {failed || !current ? (
         <ImageOff className="size-5 text-muted" aria-label="Sem imagem" />
       ) : (
@@ -90,7 +95,7 @@ export function LinkedTasksList({ tasks }: { tasks: TaskView[] }) {
   return (
     <div className="space-y-6">
       {/* Progresso */}
-      <div className="rounded-xl border border-line bg-panel p-4">
+      <div className="rounded-2xl border border-line bg-panel shadow-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm">
             {!ready ? (
@@ -117,21 +122,31 @@ export function LinkedTasksList({ tasks }: { tasks: TaskView[] }) {
       </div>
 
       {/* Filtros */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <span className="relative block flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar Pokémon" aria-label="Buscar Pokémon" className="w-full rounded-lg border border-line bg-raised py-2.5 pl-9 pr-3 text-sm text-fg placeholder:text-muted" />
-        </span>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Tipo de hunt">
-          <button type="button" className={chip(hunt === "")} aria-pressed={hunt === ""} onClick={() => setHunt("")}>Todas · {total}</button>
-          {HUNT_TYPES.map((h) => <button key={h} type="button" className={chip(hunt === h)} aria-pressed={hunt === h} onClick={() => setHunt(h)}>{h} · {counts[h]}</button>)}
+      <div className="space-y-3 rounded-2xl border border-line bg-panel p-4 shadow-card">
+        <div className="flex flex-wrap items-end gap-3">
+          <SearchField className="min-w-56 flex-1" label="Buscar Pokémon" placeholder="Nome do Pokémon" value={query} onChange={setQuery} />
+          <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); goTo(Number(jump)); }}>
+            <label className="sr-only" htmlFor="ir-tarefa">Ir para a tarefa número</label>
+            <input id="ir-tarefa" inputMode="numeric" value={jump} onChange={(e) => setJump(e.target.value.replace(/\D/g, ""))} placeholder="Ir para nº" className={`${fieldClass} !w-28`} />
+            <Button type="submit" className="min-h-11" disabled={!jump}>Ir</Button>
+          </form>
         </div>
-        <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); goTo(Number(jump)); }}>
-          <label className="sr-only" htmlFor="ir-tarefa">Ir para a tarefa número</label>
-          <input id="ir-tarefa" inputMode="numeric" value={jump} onChange={(e) => setJump(e.target.value.replace(/\D/g, ""))} placeholder="Ir para nº" className="w-28 rounded-lg border border-line bg-raised px-3 py-2.5 text-sm text-fg placeholder:text-muted" />
-          <button type="submit" disabled={!jump} className={`${smallButton} py-2.5 disabled:opacity-40`}>Ir</button>
-        </form>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Tipo de hunt">
+          <FilterChip pressed={hunt === ""} onClick={() => setHunt("")} count={total}>Todas</FilterChip>
+          {HUNT_TYPES.map((h) => <FilterChip key={h} pressed={hunt === h} onClick={() => setHunt(h)} count={counts[h]}>{h}</FilterChip>)}
+        </div>
       </div>
+
+      <ResultsBar
+        shown={shown.length}
+        total={total}
+        noun="tarefas"
+        active={[
+          ...(query ? [{ key: "query", label: `Pokémon: ${query}`, remove: () => setQuery("") }] : []),
+          ...(hunt ? [{ key: "hunt", label: `Hunt: ${hunt}`, remove: () => setHunt("") }] : []),
+        ]}
+        onClear={() => { setQuery(""); setHunt(""); }}
+      />
 
       {/* Cabeçalho das colunas (telas largas) */}
       <div className="hidden items-center gap-3 px-3 text-xs font-medium uppercase tracking-wide text-muted sm:flex">
@@ -143,7 +158,7 @@ export function LinkedTasksList({ tasks }: { tasks: TaskView[] }) {
       </div>
 
       {shown.length === 0 ? (
-        <p className="rounded-lg border border-line bg-raised p-4 text-sm text-muted">Nenhuma tarefa encontrada para essa busca.</p>
+        <EmptyState icon={SearchX} title="Nenhuma tarefa encontrada" description="Tente outro nome ou outro tipo de hunt." action={<Button onClick={() => { setQuery(""); setHunt(""); }}>Limpar busca e filtro</Button>} />
       ) : (
         <ol className="space-y-2">
           {shown.map((t) => {
@@ -159,13 +174,13 @@ export function LinkedTasksList({ tasks }: { tasks: TaskView[] }) {
                 <span className={`grid size-9 shrink-0 place-items-center rounded-lg text-sm font-semibold tabular-nums sm:w-11 ${isCurrent ? "bg-gold text-ink" : isDone ? "bg-teal/15 text-teal" : "bg-raised text-muted"}`}>
                   {isDone ? <Check className="size-4" aria-label={`Tarefa ${t.n} concluída`} /> : t.n}
                 </span>
-                <span className="w-16 shrink-0 text-right sm:w-24">
+                <span className="w-11 shrink-0 text-right sm:w-24">
                   <span className="block text-lg font-semibold tabular-nums leading-tight">{fmt(t.mobs)}</span>
                   <span className="block text-[11px] text-muted">mobs</span>
                 </span>
                 <Thumb src={t.src} fallback={t.fallback} alt={t.pokemon} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{t.pokemon}</span>
+                  <span className="block break-words text-sm font-semibold leading-tight sm:truncate sm:text-base">{t.pokemon}</span>
                   <span className="mt-0.5 block text-xs text-muted sm:hidden"><Badge tone={HUNT_TONE[t.hunt]}>{t.hunt}</Badge></span>
                 </span>
                 <span className="hidden w-20 shrink-0 justify-center sm:flex"><Badge tone={HUNT_TONE[t.hunt]}>{t.hunt}</Badge></span>

@@ -4,16 +4,17 @@ import { Badge } from "./Badge";
 import { PageHeader } from "./PageHeader";
 
 type PlaceholderPageProps = {
+  href?: string;
   title: string;
   description: string;
   note?: string;
 };
 
 /** Página padrão para seções que ainda serão implementadas. */
-export function PlaceholderPage({ title, description, note }: PlaceholderPageProps) {
+export function PlaceholderPage({ href, title, description, note }: PlaceholderPageProps) {
   return (
     <>
-      <PageHeader title={title} description={description} badge={<Badge tone="gold">Em breve</Badge>} />
+      <PageHeader href={href} title={title} description={description} badge={<Badge tone="gold">Em breve</Badge>} />
       <Card className="flex flex-col items-center px-6 py-14 text-center">
         <span className="flex size-14 items-center justify-center rounded-full bg-raised text-gold">
           <Hammer className="size-6" aria-hidden />

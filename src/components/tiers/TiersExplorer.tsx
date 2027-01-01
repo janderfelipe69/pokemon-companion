@@ -1,16 +1,18 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { SearchX, X } from "lucide-react";
+import { SearchX } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { SearchField } from "@/components/ui/SearchField";
-import { SelectField } from "@/components/ui/SelectField";
+import { ResultsBar, type ActiveFilter } from "@/components/ui/ResultsBar";
+import { SortControl } from "@/components/ui/SortControl";
 import { TypeBadge } from "@/components/pokedex/TypeBadge";
 import { TypeSelect } from "@/components/pokedex/TypeSelect";
 import { tierColors, tierLabel, type TierKey } from "@/config/tiers";
+import { typeInfo } from "@/config/pokemonTypes";
 import { formatBrlRange, formatKkRange } from "@/lib/money";
 import { filterAndSortPrices, type PriceFilters, type PriceSort } from "@/lib/priceFilters";
 import { countByTier, TIER_KEYS, tierKeyOf } from "@/lib/tierFilters";
@@ -21,12 +23,12 @@ const PAGE_SIZE = 60;
 const emptyFilters: PriceFilters = { query: "", tier: "", type: "", status: "all", sort: "list", direction: "asc" };
 const rowColumns = "md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.5fr)]";
 
-const SORTS: { value: PriceSort; label: string }[] = [
-  { value: "list", label: "Ordem da lista" },
-  { value: "az", label: "Alfabética (A–Z)" },
-  { value: "tier", label: "Tier (mais raro primeiro)" },
-  { value: "kk", label: "Valor em KK (menor primeiro)" },
-  { value: "brl", label: "Valor em R$ (menor primeiro)" },
+const SORTS: readonly { id: PriceSort; label: string }[] = [
+  { id: "list", label: "Ordem da lista" },
+  { id: "az", label: "Nome" },
+  { id: "tier", label: "Tier (raridade)" },
+  { id: "kk", label: "Valor em KK" },
+  { id: "brl", label: "Valor em R$" },
 ];
 
 function TierCard({
@@ -125,13 +127,18 @@ export function TiersExplorer({ pokemon, tierPrices }: { pokemon: Pokemon[]; tie
   const totals = useMemo(() => countByTier(pokemon), [pokemon]);
   const results = useMemo(() => filterAndSortPrices(pokemon, filters), [pokemon, filters]);
   const hasOwnPrice = useMemo(() => pokemon.some((p) => (p.priceKk != null && !p.priceKkFromTier) || (p.priceBrl != null && !p.priceBrlFromTier)), [pokemon]);
-  const hasFilters = filters.query !== "" || filters.tier !== "" || filters.type !== "";
 
   const set = (patch: Partial<PriceFilters>) => {
     setFilters((f) => ({ ...f, ...patch }));
     setVisible(PAGE_SIZE);
   };
   const pickTier = (key: TierKey) => set({ tier: filters.tier === key ? "" : key });
+
+  const active: ActiveFilter[] = [
+    ...(filters.query ? [{ key: "query", label: `Nome: ${filters.query}`, remove: () => set({ query: "" }) }] : []),
+    ...(filters.tier ? [{ key: "tier", label: `Tier: ${tierLabel(filters.tier)}`, remove: () => set({ tier: "" }) }] : []),
+    ...(filters.type ? [{ key: "type", label: `Tipo: ${typeInfo[filters.type].label}`, remove: () => set({ type: "" }) }] : []),
+  ];
 
   const clearButton = (
     <Button
@@ -180,31 +187,28 @@ export function TiersExplorer({ pokemon, tierPrices }: { pokemon: Pokemon[]; tie
       <section aria-labelledby="pokemon-list-title" className="space-y-4">
         <h2 id="pokemon-list-title" className="text-lg font-semibold">Pokémon</h2>
 
-        <FilterBar className="sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
+        <FilterBar className="sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1.6fr]">
           <SearchField className="sm:col-span-2 lg:col-span-1" label="Buscar por nome" placeholder="Ex.: Shiny Charizard" value={filters.query} onChange={(query) => set({ query })} />
           <TypeSelect label="Tipo" value={filters.type} onChange={(type) => set({ type })} />
-          <SelectField label="Ordenar por" value={filters.sort} onChange={(sort) => set({ sort: sort as PriceSort })}>
-            {SORTS.map((s) => (
-              <option key={s.value} value={s.value}>{s.label}</option>
-            ))}
-          </SelectField>
+          <SortControl
+            options={SORTS}
+            value={filters.sort}
+            direction={filters.direction}
+            onChange={(sort) => set({ sort, direction: "asc" })}
+            onToggleDirection={() => set({ direction: filters.direction === "asc" ? "desc" : "asc" })}
+          />
         </FilterBar>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-muted" aria-live="polite">
-            {results.length} de {pokemon.length} Pokémon
-          </p>
-          {filters.tier !== "" && (
-            <button
-              type="button"
-              onClick={() => set({ tier: "" })}
-              className="inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-gold/10 py-1 pl-3 pr-2 text-sm text-gold"
-            >
-              {tierLabel(filters.tier)} <X className="size-3.5" aria-label="Tirar filtro de tier" />
-            </button>
-          )}
-          {hasFilters && results.length > 0 && <span className="ml-auto">{clearButton}</span>}
-        </div>
+        <ResultsBar
+          shown={results.length}
+          total={pokemon.length}
+          noun="Pokémon"
+          active={active}
+          onClear={() => {
+            setFilters(emptyFilters);
+            setVisible(PAGE_SIZE);
+          }}
+        />
 
         {results.length > 0 ? (
           <div>

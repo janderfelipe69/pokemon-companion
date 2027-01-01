@@ -23,7 +23,7 @@ export default async function Page() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader href="/teste-de-dano"
         title="Teste de dano"
         description="Escolha os Pokémon da Pokédex, informe o dano de cada um (full combo e, se quiser, small combo, sem a skill mais longa) e veja até qual hazard o time vai e como dividir a rotação. Tudo fica salvo neste navegador."
       />

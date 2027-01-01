@@ -4,17 +4,28 @@ import { useMemo, useState } from "react";
 import { Package, SearchX } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterChip } from "@/components/ui/FilterChip";
+import { ResultsBar } from "@/components/ui/ResultsBar";
 import { SearchField } from "@/components/ui/SearchField";
+import { SortControl, type Direction } from "@/components/ui/SortControl";
 import { ItemImage } from "@/components/talents/ItemImage";
 import { normalizeText } from "@/lib/talents/items";
 import { indexDrops, type DropsClientData } from "@/lib/drops/types";
 
 type Filter = "all" | "with" | "without";
 
+const SORTS = [
+  { id: "list", label: "Ordem da lista" },
+  { id: "name", label: "Nome" },
+  { id: "count", label: "Quantos Pokémon dropam" },
+] as const;
+type ItemSort = (typeof SORTS)[number]["id"];
+
 /** Todos os itens, com busca por nome e filtro "com / sem Pokémon que dropa". Clicar abre quem dropa. */
 export function ItemsBrowser({ data, onOpenItem }: { data: DropsClientData; onOpenItem: (itemId: number) => void }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [sort, setSort] = useState<ItemSort>("list");
+  const [direction, setDirection] = useState<Direction>("asc");
 
   const index = useMemo(() => indexDrops(data), [data]);
   const countOf = (itemId: number) => new Set((index.byItem.get(itemId) ?? []).map((r) => r.pokemonId)).size;
@@ -28,6 +39,10 @@ export function ItemsBrowser({ data, onOpenItem }: { data: DropsClientData; onOp
       return filter === "all" || (filter === "with" ? n > 0 : n === 0);
     });
   }, [data.items, index, query, filter]);
+
+  const sorted =
+    sort === "list" ? [...visible] : [...visible].sort((a, b) => (sort === "count" ? countOf(a.id) - countOf(b.id) : 0) || a.name.localeCompare(b.name, "pt-BR", { numeric: true }));
+  if (direction === "desc") sorted.reverse();
 
   const chip = (key: Filter, label: string, count: number) => (
     <FilterChip pressed={filter === key} onClick={() => setFilter(key)} count={count}>
@@ -48,13 +63,16 @@ export function ItemsBrowser({ data, onOpenItem }: { data: DropsClientData; onOp
         </div>
       </div>
 
-      <p className="text-sm text-muted" aria-live="polite">
-        Mostrando {visible.length} de {data.items.length} itens · clique num item para ver quais Pokémon dropam
-      </p>
+      <div className="max-w-md">
+        <SortControl options={SORTS} value={sort} direction={direction} onChange={(next) => { setSort(next); setDirection(next === "count" ? "desc" : "asc"); }} onToggleDirection={() => setDirection((d) => (d === "asc" ? "desc" : "asc"))} />
+      </div>
+      <ResultsBar shown={visible.length} total={data.items.length} noun="itens">
+        <span className="text-sm text-muted">Toque num item para ver quais Pokémon dropam</span>
+      </ResultsBar>
 
       {visible.length > 0 ? (
         <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-5 lg:grid-cols-7">
-          {visible.map((item) => {
+          {sorted.map((item) => {
             const n = countOf(item.id);
             return (
               <li key={item.id}>

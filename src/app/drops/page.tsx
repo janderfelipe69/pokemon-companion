@@ -26,7 +26,7 @@ export default async function DropsPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader href="/drops"
         title="Drops de talentos"
         description="Veja os itens que você precisa entregar para liberar cada talento. Clique num item para descobrir quais Pokémon dropam ele."
         badge={totalTalents > 0 ? <Badge tone="teal">{totalTalents} talentos</Badge> : undefined}

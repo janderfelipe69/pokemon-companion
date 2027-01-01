@@ -1,7 +1,8 @@
 "use client";
 
+import { SearchField } from "@/components/ui/SearchField";
 import { useMemo, useState } from "react";
-import { PawPrint, Search, User } from "lucide-react";
+import { PawPrint, User } from "lucide-react";
 import { TypeIcon } from "@/components/pokedex/TypeIcon";
 import { ItemImage } from "@/components/talents/ItemImage";
 import type { TalentCategory } from "@/config/talents";
@@ -31,7 +32,7 @@ function TalentCard({
   pokemonCountByItem?: Map<number, number>;
 }) {
   return (
-    <li className="flex flex-col gap-3 rounded-xl border border-line bg-panel p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+    <li className="flex flex-col gap-3 rounded-2xl border border-line bg-panel shadow-card p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       <p className="min-w-0 flex-1 text-sm font-medium leading-snug">{talent.description}</p>
       {talent.requirements.length > 0 ? (
         <ul className="flex shrink-0 flex-wrap gap-2" aria-label="Itens necessários">
@@ -107,19 +108,7 @@ export function TalentsBrowser({
 
   return (
     <div className="space-y-5">
-      <label className="block max-w-md">
-        <span className="mb-1.5 block text-sm text-muted">Buscar um item e ver quais talentos pedem ele</span>
-        <span className="relative block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Ex.: earth ball"
-            className="w-full rounded-lg border border-line bg-raised py-2.5 pl-9 pr-3 text-sm text-fg placeholder:text-muted/60"
-          />
-        </span>
-      </label>
+      <SearchField className="max-w-md" label="Buscar um item e ver quais talentos pedem ele" placeholder="Ex.: earth ball" value={query} onChange={setQuery} />
 
       {q ? (
         <div aria-live="polite" className="space-y-6">
@@ -176,7 +165,7 @@ export function TalentsBrowser({
                 ))}
               </ul>
             ) : (
-              <p className="rounded-xl border border-line bg-panel p-5 text-sm text-muted">Nenhum talento cadastrado nesta categoria ainda.</p>
+              <p className="rounded-2xl border border-line bg-panel shadow-card p-5 text-sm text-muted">Nenhum talento cadastrado nesta categoria ainda.</p>
             )}
           </section>
         </div>

@@ -1,9 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Clock, Gem, Search, Star, Swords, Target, TrendingUp, Zap, Footprints, RotateCcw, Info } from "lucide-react";
+import { Check, Clock, Gem, SearchX, Star, Swords, Target, TrendingUp, Zap, Footprints, RotateCcw, Info } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { FilterChip } from "@/components/ui/FilterChip";
+import { ResultsBar, type ActiveFilter } from "@/components/ui/ResultsBar";
+import { SearchField } from "@/components/ui/SearchField";
 import { ENTRIES, GUIDE_META as G, TIERS, type TierKey } from "@/data/atk5Guide";
 
 const STORE = "atk5-guide-progress-v1";
@@ -68,6 +73,19 @@ export function Atk5Guide() {
     if (hideDone && done[e.id]?.c) return false;
     return true;
   });
+
+  const clear = () => {
+    setQ("");
+    setTier("all");
+    setFlags([]);
+    setHideDone(false);
+  };
+  const active: ActiveFilter[] = [
+    ...(q ? [{ key: "q", label: `Pokémon: ${q}`, remove: () => setQ("") }] : []),
+    ...(tier !== "all" ? [{ key: "tier", label: TIERS.find((t) => t.key === tier)!.label, remove: () => setTier("all") }] : []),
+    ...flags.map((f) => ({ key: f, label: FILTERS.find((x) => x.key === f)!.label, remove: () => setFlags((list) => list.filter((x) => x !== f)) })),
+    ...(hideDone ? [{ key: "done", label: "Sem os concluídos", remove: () => setHideDone(false) }] : []),
+  ];
 
   return (
     <div className="space-y-8">
@@ -164,38 +182,34 @@ export function Atk5Guide() {
 
       {/* Filtros */}
       <section className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-52 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar Pokémon…" aria-label="Buscar Pokémon"
-              className="w-full rounded-lg border border-line bg-panel py-2 pl-9 pr-3 text-sm outline-none placeholder:text-muted focus:border-gold/60" />
+        <div className="space-y-3 rounded-2xl border border-line bg-panel p-4 shadow-card">
+          <div className="flex flex-wrap items-end gap-3">
+            <SearchField className="min-w-52 flex-1" label="Buscar Pokémon" placeholder="Nome do Pokémon" value={q} onChange={setQ} />
+            <label className="flex min-h-11 items-center gap-2 text-sm text-muted">
+              <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} className="size-4 accent-[#f2b84b]" /> Ocultar concluídos
+            </label>
           </div>
-          <label className="flex items-center gap-2 text-sm text-muted">
-            <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} className="accent-[#f2b84b]" /> Ocultar concluídos
-          </label>
+          <div className="flex flex-wrap gap-2">
+            {([{ key: "all", label: "Todos" }, ...TIERS] as { key: TierKey | "all"; label: string }[]).map((t) => (
+              <FilterChip key={t.key} pressed={tier === t.key} onClick={() => setTier(t.key)}>
+                {t.label}
+              </FilterChip>
+            ))}
+            <span className="mx-1 hidden w-px bg-line sm:block" />
+            {FILTERS.map(({ key, label, icon: Icon }) => {
+              const on = flags.includes(key);
+              return (
+                <FilterChip key={key} pressed={on} onClick={() => setFlags((f) => (on ? f.filter((x) => x !== key) : [...f, key]))}>
+                  <Icon className="size-3.5" aria-hidden /> {label}
+                </FilterChip>
+              );
+            })}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {([{ key: "all", label: "Todos" }, ...TIERS] as { key: TierKey | "all"; label: string }[]).map((t) => (
-            <button key={t.key} onClick={() => setTier(t.key)} aria-pressed={tier === t.key}
-              className={`rounded-full border px-3 py-1 text-sm transition ${tier === t.key ? "border-gold bg-gold/15 text-gold" : "border-line bg-panel text-muted hover:text-fg"}`}>
-              {t.label}
-            </button>
-          ))}
-          <span className="mx-1 hidden w-px bg-line sm:block" />
-          {FILTERS.map(({ key, label, icon: Icon }) => {
-            const on = flags.includes(key);
-            return (
-              <button key={key} aria-pressed={on} onClick={() => setFlags((f) => (on ? f.filter((x) => x !== key) : [...f, key]))}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition ${on ? "border-teal bg-teal/15 text-teal" : "border-line bg-panel text-muted hover:text-fg"}`}>
-                <Icon className="size-3.5" aria-hidden /> {label}
-              </button>
-            );
-          })}
-        </div>
-        <p className="text-sm text-muted">{list.length} resultado{list.length === 1 ? "" : "s"}</p>
+        <ResultsBar shown={list.length} total={ENTRIES.length} noun="linhas do guia" active={active} onClear={clear} />
 
         {list.length === 0 ? (
-          <Card className="py-10 text-center text-sm text-muted">Nenhum pokelog com esses filtros.</Card>
+          <EmptyState icon={SearchX} title="Nenhum pokelog com esses filtros" description="Remova algum filtro para ver mais linhas do guia." action={<Button onClick={clear}>Limpar filtros</Button>} />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {list.map((e) => {

@@ -123,7 +123,7 @@ export function StarCalculator() {
                 className="w-full rounded-lg border border-line bg-raised py-2.5 pl-9 pr-3 text-sm text-fg placeholder:text-muted"
               />
               {open && (
-                <ul id={listId} role="listbox" className="absolute inset-x-0 top-full z-20 mt-1 max-h-80 overflow-y-auto rounded-xl border border-line bg-panel shadow-xl shadow-black/40">
+                <ul id={listId} role="listbox" className="absolute inset-x-0 top-full z-20 mt-1 max-h-80 overflow-y-auto rounded-2xl border border-line bg-panel shadow-card shadow-xl shadow-black/40">
                   {options.map((o, i) => (
                     <li
                       key={o[3]}

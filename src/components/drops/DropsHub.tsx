@@ -32,7 +32,7 @@ export function DropsHub({ categories, data, talentsMessage }: { categories: Pub
 
       <div id="drops-panel-talentos" role="tabpanel" aria-labelledby="drops-tab-talentos" hidden={tab !== "talentos"}>
         {talentsMessage ? (
-          <p className="rounded-xl border border-line bg-panel p-5 text-sm text-muted">{talentsMessage}</p>
+          <p className="rounded-2xl border border-line bg-panel shadow-card p-5 text-sm text-muted">{talentsMessage}</p>
         ) : (
           <TalentsBrowser categories={categories} pokemonCountByItem={pokemonCount} onOpenItem={(id) => nav.open({ kind: "item", id })} />
         )}
