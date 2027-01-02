@@ -30,10 +30,13 @@ const isSection = (v: string): v is SectionKey => SECTIONS.some((s) => s.key ===
 
 /**
  * Painel do admin: um atalho por área (como na página inicial) e só a área escolhida aparece.
- * As outras continuam montadas, só escondidas, para você não perder o que ainda não salvou ao trocar de aba.
+ * As já abertas continuam montadas, só escondidas, para você não perder o que ainda não salvou ao trocar de aba.
  */
 export function AdminPanel() {
   const [active, setActive] = useState<SectionKey>("pokemon");
+  // Cada área só é montada (e busca os dados) quando é aberta pela primeira vez; depois continua montada.
+  const [visited, setVisited] = useState<ReadonlySet<SectionKey>>(new Set());
+  if (!visited.has(active)) setVisited(new Set([...visited, active]));
   // Sobe a cada mudança na aba Itens, para a aba Talentos atualizar a lista de itens sem recarregar a página.
   const [itemsVersion, setItemsVersion] = useState(0);
 
@@ -55,7 +58,7 @@ export function AdminPanel() {
 
   return (
     <div className="space-y-6">
-      <div role="tablist" aria-label="Áreas da administração" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div role="tablist" aria-label="Áreas da administração" className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
         {SECTIONS.map(({ key, label, description, icon: Icon }) => {
           const on = key === active;
           return (
@@ -67,16 +70,16 @@ export function AdminPanel() {
               aria-selected={on}
               aria-controls={`admin-panel-${key}`}
               onClick={() => choose(key)}
-              className={`flex items-center gap-3 rounded-xl border p-4 text-left transition-colors ${
+              className={`flex items-center gap-2 rounded-xl border p-2.5 text-left sm:gap-3 sm:p-4 transition-colors ${
                 on ? "border-gold bg-raised ring-1 ring-gold/50" : "border-line bg-panel hover:border-gold/40 hover:bg-raised"
               }`}
             >
-              <span className={`flex size-11 shrink-0 items-center justify-center rounded-xl ring-1 ${on ? "bg-gold/15 text-gold ring-gold/40" : "bg-gold/10 text-gold/80 ring-gold/20"}`}>
+              <span className={`flex size-9 shrink-0 sm:size-11 items-center justify-center rounded-xl ring-1 ${on ? "bg-gold/15 text-gold ring-gold/40" : "bg-gold/10 text-gold/80 ring-gold/20"}`}>
                 <Icon className="size-5" aria-hidden />
               </span>
               <span className="min-w-0">
-                <span className={`block text-base font-semibold ${on ? "text-gold" : ""}`}>{label}</span>
-                <span className="block text-sm text-muted">{description}</span>
+                <span className={`block text-sm font-semibold leading-tight sm:text-base ${on ? "text-gold" : ""}`}>{label}</span>
+                <span className="hidden text-sm text-muted sm:block">{description}</span>
               </span>
             </button>
           );
@@ -84,31 +87,31 @@ export function AdminPanel() {
       </div>
 
       <div id="admin-panel-tiers" role="tabpanel" aria-labelledby="admin-tab-tiers" hidden={active !== "tiers"}>
-        <TierPricesManager />
+        {visited.has("tiers") && <TierPricesManager />}
       </div>
       <div id="admin-panel-medalhas" role="tabpanel" aria-labelledby="admin-tab-medalhas" hidden={active !== "medalhas"}>
-        <MedalsManager />
+        {visited.has("medalhas") && <MedalsManager />}
       </div>
       <div id="admin-panel-itens" role="tabpanel" aria-labelledby="admin-tab-itens" hidden={active !== "itens"}>
-        <ItemsManager onChanged={() => setItemsVersion((v) => v + 1)} />
+        {visited.has("itens") && <ItemsManager onChanged={() => setItemsVersion((v) => v + 1)} />}
       </div>
       <div id="admin-panel-talentos" role="tabpanel" aria-labelledby="admin-tab-talentos" hidden={active !== "talentos"}>
-        <TalentsManager itemsVersion={itemsVersion} />
+        {visited.has("talentos") && <TalentsManager itemsVersion={itemsVersion} />}
       </div>
       <div id="admin-panel-times" role="tabpanel" aria-labelledby="admin-tab-times" hidden={active !== "times"}>
-        <TeamPoolManager />
+        {visited.has("times") && <TeamPoolManager />}
       </div>
       <div id="admin-panel-membros" role="tabpanel" aria-labelledby="admin-tab-membros" hidden={active !== "membros"}>
-        <GuildMembersManager />
+        {visited.has("membros") && <GuildMembersManager />}
       </div>
       <div id="admin-panel-banner" role="tabpanel" aria-labelledby="admin-tab-banner" hidden={active !== "banner"}>
-        <GuildBannerManager />
+        {visited.has("banner") && <GuildBannerManager />}
       </div>
       <div id="admin-panel-diamantes" role="tabpanel" aria-labelledby="admin-tab-diamantes" hidden={active !== "diamantes"}>
-        <DiamondsManager />
+        {visited.has("diamantes") && <DiamondsManager />}
       </div>
       <div id="admin-panel-pokemon" role="tabpanel" aria-labelledby="admin-tab-pokemon" hidden={active !== "pokemon"}>
-        <PokemonManager />
+        {visited.has("pokemon") && <PokemonManager />}
       </div>
     </div>
   );

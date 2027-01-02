@@ -13,7 +13,7 @@ export default async function MedalTradePage({ searchParams }: { searchParams: P
   const { medals } = await getMedals();
   return (
     <>
-      <PageHeader title="Troca de medalhas" description="Marque as medalhas que você tem e as que quer. O site cruza as listas e avisa quando alguém combina com você." />
+      <PageHeader href="/guilda" title="Troca de medalhas" description="Marque as medalhas que você tem e as que quer. O site cruza as listas e avisa quando alguém combina com você." />
       <MedalTradeView medals={medals.map((m) => ({ id: m.id, name: m.name, spriteId: m.spriteId }))} initialTab={initialTab} />
     </>
   );

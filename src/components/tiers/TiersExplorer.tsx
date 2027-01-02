@@ -15,7 +15,7 @@ import { tierColors, tierLabel, type TierKey } from "@/config/tiers";
 import { typeInfo } from "@/config/pokemonTypes";
 import { formatBrlRange, formatKkRange } from "@/lib/money";
 import { filterAndSortPrices, type PriceFilters, type PriceSort } from "@/lib/priceFilters";
-import { countByTier, TIER_KEYS, tierKeyOf } from "@/lib/tierFilters";
+import { countByTier, tierKeyOf } from "@/lib/tierFilters";
 import type { TierPriceMap } from "@/lib/supabase/catalog";
 import { TIERS, type Pokemon } from "@/types/pokemon";
 

@@ -132,7 +132,7 @@ export function MedalsBrowser({ medals }: { medals: Medal[] }) {
         aria-pressed={active}
         className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${active ? style.chipOn : style.chipOff}`}
       >
-        {statLabel(key)} <span className="opacity-60">{count}</span>
+        {statLabel(key)} <span className="opacity-90">{count}</span>
       </button>
     );
   };
@@ -157,7 +157,7 @@ export function MedalsBrowser({ medals }: { medals: Medal[] }) {
               filters.noDebuff ? "border-gold bg-gold/15 text-gold" : "border-line bg-black/30 text-muted hover:text-fg"
             }`}
           >
-            Só sem debuff <span className="opacity-60">{noDebuffCount}</span>
+            Só sem debuff <span className="opacity-90">{noDebuffCount}</span>
           </button>
         </div>
 

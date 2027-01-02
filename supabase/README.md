@@ -23,7 +23,7 @@ Sem as variáveis de ambiente, o site continua funcionando normalmente com os ar
 1. Painel > **Project Settings > API**: copie a **Project URL** e a chave **anon** (ou *publishable*).
 2. Copie `.env.example` para `.env.local` e preencha `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 3. Rode `npm run dev`. Em Tiers e valores, o aviso no topo passa a dizer "lidos do banco de dados".
-4. **Nunca** use a chave `service_role` no projeto.
+4. A chave `service_role` (`SUPABASE_SERVICE_ROLE_KEY`) é usada só no servidor. **Nunca** a coloque numa variável `NEXT_PUBLIC_`, no código ou no repositório.
 
 ## 5. Criar o administrador (para a próxima etapa)
 1. Painel > **Authentication > Users > Add user**: crie seu usuário (e-mail e senha) e copie o **UID**.

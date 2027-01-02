@@ -14,7 +14,7 @@ const channels: NavItem[] = [
 export default function TradeHubPage() {
   return (
     <div className="space-y-10">
-      <PageHeader title="Troca" description="Escolha o que você quer trocar com o pessoal da guilda." />
+      <PageHeader href="/guilda" title="Troca" description="Escolha o que você quer trocar com o pessoal da guilda." />
       <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
         {channels.map((item) => (
           <HomeShortcut key={item.href} item={item} accent="gold" />

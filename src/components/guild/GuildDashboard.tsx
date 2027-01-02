@@ -47,6 +47,12 @@ export function GuildDashboard({ board, history, highlightName, onSelectMember }
   const rows = board.rows;
   const memberFilters = useMemberFilters();
   const [selection, setSelection] = useState<Selection | null>(null);
+  // Um recorte vindo de gráfico vale só para a exportação em que foi escolhido.
+  const [selectionFor, setSelectionFor] = useState(board.exportedAt);
+  if (selectionFor !== board.exportedAt) {
+    setSelectionFor(board.exportedAt);
+    setSelection(null);
+  }
 
   const counts = useMemo(() => {
     const c: Record<MemberStatus, number> = { hit: 0, covered: 0, going: 0, risk: 0 };

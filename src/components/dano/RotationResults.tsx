@@ -339,7 +339,7 @@ function AllHazards({ modes, highlight }: { modes: ModeAnalysis[]; highlight: nu
         </summary>
         <div className="border-t border-line px-5 pb-5 pt-3">
           <p className="text-sm text-muted">Valores com ~ são aproximados; os com * (hazards 6 a 9 e 16) são estimados.</p>
-          <div className="mt-3 overflow-x-auto">
+          <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para o lado)">
             <table className="w-full min-w-[34rem] text-sm">
               <thead>
                 <tr className="text-left">

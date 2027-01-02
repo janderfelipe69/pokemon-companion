@@ -1,4 +1,3 @@
-import type { BankSource } from "./bank";
 import { matchMember, normalizeNick } from "./boostMembers";
 import { joinDateOf } from "./joinDate";
 import { nameKey } from "./names";

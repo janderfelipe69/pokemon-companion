@@ -29,7 +29,7 @@ export function LogsTab({ logs, dispatch }: { logs: readonly DamageLog[]; dispat
         {evolution.length === 0 ? (
           <p className="text-sm text-muted">Ainda sem registros. Quando você alterar o dano de um pokémon, a evolução aparece aqui.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela (role para o lado)">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left">

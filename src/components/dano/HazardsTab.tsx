@@ -95,7 +95,7 @@ export function HazardsTab() {
       <Card>
         <h3 className="font-semibold">Todos os níveis</h3>
         <p className="mt-1 text-sm text-muted">Clique numa linha para ver o nível acima.</p>
-        <div className="mt-3 overflow-x-auto">
+        <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela de hazards (role para o lado)">
           <table className="w-full min-w-[56rem] text-sm">
             <thead>
               <tr className="text-left">

@@ -171,7 +171,7 @@ export function Atk5Guide() {
             <p className="text-xs text-muted">{doneCount} de {ENTRIES.length} linhas concluídas</p>
           </div>
         </div>
-        <div className="relative mt-4 h-3 overflow-hidden rounded-full bg-raised" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+        <div className="relative mt-4 h-3 overflow-hidden rounded-full bg-raised" role="progressbar" aria-label="Progresso até a meta do ATK 5" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
           <div className="h-full rounded-full bg-gradient-to-r from-gold to-teal transition-all" style={{ width: `${pct}%` }} />
         </div>
         {myPoints >= G.goal && <p className="mt-3 text-sm font-medium text-teal">🎉 Meta do ATK 5 atingida!</p>}

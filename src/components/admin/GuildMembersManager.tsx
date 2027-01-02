@@ -136,6 +136,7 @@ export function GuildMembersManager() {
           <h3 className="flex items-center gap-2 text-sm font-semibold"><FileJson className="size-4 text-gold" aria-hidden /> Importar o JSON da guilda</h3>
           <p className="mt-2 text-xs text-muted">Escolha o arquivo exportado do jogo (GuildMembers...json). Os nicks novos entram; quem já existe é ignorado e ninguém é removido.</p>
           <input
+            aria-label="Arquivo JSON da guilda"
             type="file"
             accept="application/json,.json"
             disabled={adding}
@@ -193,7 +194,7 @@ export function GuildMembersManager() {
                   aria-pressed={filter === key}
                   className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${filter === key ? "border-gold bg-gold/15 text-gold" : "border-line bg-raised text-muted hover:text-fg"}`}
                 >
-                  {label} <span className="opacity-60">{count}</span>
+                  {label} <span className="opacity-90">{count}</span>
                 </button>
               ))}
             </div>

@@ -267,7 +267,7 @@ export function StarCalculator() {
       <Card>
         <h2 className="mb-1 text-lg font-semibold">Tabela de custos por tier</h2>
         <p className="mb-4 text-sm text-muted">Valores em DD por upgrade, sem contar fabricar o poke consumido. O resumo soma tudo.</p>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela de custos (role para o lado)">
           <table className="w-full min-w-[34rem] text-sm">
             <thead>
               <tr className="text-left text-xs text-muted">

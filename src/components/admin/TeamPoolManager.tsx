@@ -111,7 +111,7 @@ export function TeamPoolManager() {
       aria-pressed={active}
       className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${active ? "border-gold bg-gold/15 text-gold" : "border-line bg-raised text-muted hover:text-fg"}`}
     >
-      {label} <span className="opacity-60">{count}</span>
+      {label} <span className="opacity-90">{count}</span>
     </button>
   );
 

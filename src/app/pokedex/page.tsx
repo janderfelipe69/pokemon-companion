@@ -1,5 +1,4 @@
 import { Info } from "lucide-react";
-import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { PokedexBrowser } from "@/components/pokedex/PokedexBrowser";

@@ -31,7 +31,7 @@ export default async function MemberGuildBoardPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeader href="/guilda"
         title="Quadro da guilda"
         description="Pontos da semana, banco do mês e o histórico de cada membro."
         badge={current ? <Badge tone="teal">{current.guild}</Badge> : undefined}

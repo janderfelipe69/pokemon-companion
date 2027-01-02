@@ -1,5 +1,4 @@
 import { PageHeader } from "@/components/ui/PageHeader";
-import { Badge } from "@/components/ui/Badge";
 import { TeamTools } from "@/components/team/TeamTools";
 import { HUNT_TIERS, TEAM_PRESETS } from "@/config/teamPresets";
 import { toTeamOption } from "@/lib/customTeam";

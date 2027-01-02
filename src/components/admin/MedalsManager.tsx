@@ -444,7 +444,7 @@ export function MedalsManager() {
         filter === key ? "border-gold bg-gold/15 text-gold" : "border-line bg-raised text-muted hover:text-fg"
       }`}
     >
-      {label} {count != null && <span className="opacity-60">{count}</span>}
+      {label} {count != null && <span className="opacity-90">{count}</span>}
     </button>
   );
 

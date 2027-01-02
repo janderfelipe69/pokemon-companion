@@ -78,7 +78,7 @@ export function PokemonDropList({ pokemonId, index, onOpenItem }: { pokemonId: s
                 z.key === zone ? "border-gold bg-gold/15 text-gold" : "border-line bg-raised text-muted hover:text-fg"
               }`}
             >
-              {z.label} <span className="opacity-60">{rows.filter((r) => r.zone === z.key).length}</span>
+              {z.label} <span className="opacity-90">{rows.filter((r) => r.zone === z.key).length}</span>
             </button>
           ))}
         </div>

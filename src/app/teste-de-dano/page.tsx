@@ -1,4 +1,3 @@
-import { Badge } from "@/components/ui/Badge";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { DamageTest } from "@/components/dano/DamageTest";
 import { buildPokedexEntries } from "@/lib/pokedex";

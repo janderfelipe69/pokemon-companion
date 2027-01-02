@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide } from "lucide-react";
 import { Button } from "./Button";
 import { fieldClass, fieldLabelClass } from "./field";
@@ -16,13 +17,14 @@ type Props<T extends string> = {
 export function SortControl<T extends string>({ options, value, direction, onChange, onToggleDirection }: Props<T>) {
   const Icon = direction === "asc" ? ArrowUpNarrowWide : ArrowDownWideNarrow;
   const label = direction === "asc" ? "Crescente" : "Decrescente";
+  const id = useId();
   return (
     <div className="min-w-0">
-      <label className={fieldLabelClass} htmlFor="ordenar-por">
+      <label className={fieldLabelClass} htmlFor={id}>
         Ordenar por
       </label>
       <div className="flex gap-2">
-        <select id="ordenar-por" value={value} onChange={(e) => onChange(e.target.value as T)} className={`${fieldClass} min-w-0 flex-1`}>
+        <select id={id} value={value} onChange={(e) => onChange(e.target.value as T)} className={`${fieldClass} min-w-0 flex-1`}>
           {options.map((o) => (
             <option key={o.id} value={o.id}>
               {o.label}

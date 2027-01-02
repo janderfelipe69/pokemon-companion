@@ -1,7 +1,11 @@
-﻿import { NextResponse } from "next/server";
+﻿import { createHash, timingSafeEqual } from "node:crypto";
+import { NextResponse } from "next/server";
 import { createAdminSession } from "@/lib/auth/session";
 
 export const runtime = "nodejs";
+
+/** Compara sem revelar, pelo tempo de resposta, quanto da senha está certo. */
+const samePassword = (a: string, b: string) => timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
 
 export async function POST(request: Request) {
   const configuredPassword = process.env.ADMIN_PASSWORD;
@@ -36,7 +40,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
   }
 
-  if (body.password !== configuredPassword) {
+  if (!samePassword(body.password, configuredPassword)) {
     return NextResponse.json(
       { error: "Senha incorreta." },
       { status: 401 }

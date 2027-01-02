@@ -35,7 +35,7 @@ export default async function GuildPage({ searchParams }: PageProps) {
 
   return (
     <>
-      <PageHeader
+      <PageHeader href="/quadro-guilda"
         title="Guilda"
         description="Progresso semanal e banco de pontos do mês da guilda, montados a partir dos JSONs exportados do jogo."
         badge={<Badge tone="teal">{exports.length} {exports.length === 1 ? "exportação salva" : "exportações salvas"}</Badge>}
